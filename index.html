@@ -1,0 +1,4263 @@
+[index.html.html](https://github.com/user-attachments/files/29517284/index.html.html)
+# S2S-Converter-Single-PDF-App
+This will take a PDF portfolio document and convert to a single PDF document for the PI's to review.
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NIH Portfolio Converter</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --navy: #1a1a2e; --navy2: #16213e; --accent: #e94560;
+  --green: #10b981; --green2: #059669;
+  --bg: #f4f6fb; --surface: #fff; --border: #e2e8f0;
+  --text: #1e293b; --muted: #64748b; --r: 12px;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100vh; display: flex; flex-direction: column;
+}
+header {
+  background: var(--navy); height: 58px; padding: 0 2rem;
+  display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+}
+.logo {
+  width: 32px; height: 32px; background: var(--accent); border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 11px; color: #fff; flex-shrink: 0;
+}
+.htitle { font-size: 14px; font-weight: 600; color: #fff; }
+.hsub   { font-size: 13px; color: rgba(255,255,255,.35); margin-left: 3px; }
+
+main {
+  flex: 1; max-width: 680px; margin: 0 auto; width: 100%;
+  padding: 2.5rem 1.5rem 5rem; display: flex; flex-direction: column; gap: 1.25rem;
+}
+
+.intro { text-align: center; }
+.intro h2 { font-size: 21px; font-weight: 700; color: var(--navy); }
+.intro p  { margin-top: 6px; font-size: 13.5px; color: var(--muted); line-height: 1.65; max-width: 480px; margin-inline: auto; }
+
+.info-box {
+  background: #f0f5ff; border: 1px solid #c7d9f8; border-radius: var(--r);
+  padding: .9rem 1.1rem; display: flex; gap: 10px; align-items: flex-start;
+}
+.info-box svg { color: #3b6cb7; flex-shrink: 0; margin-top: 1px; }
+.info-box p { font-size: 13px; color: #1e3a6e; line-height: 1.6; }
+.info-box strong { font-weight: 600; }
+
+#drop-zone {
+  border: 2px dashed var(--border); border-radius: var(--r);
+  background: var(--surface); padding: 2.5rem 2rem; text-align: center;
+  cursor: pointer; transition: border-color .15s, background .15s; user-select: none;
+}
+#drop-zone:hover, #drop-zone.over { border-color: #6c8ebf; background: #f0f5ff; }
+#drop-zone.has-file { border-style: solid; border-color: var(--border); cursor: default; }
+.dz-icon  { color: #94a3b8; margin-bottom: .75rem; }
+.dz-head  { font-size: 15px; font-weight: 600; }
+.dz-sub   { font-size: 13px; color: var(--muted); margin-top: 5px; }
+.dz-pill  {
+  display: inline-block; margin-top: 14px; font-size: 11px; font-weight: 600;
+  letter-spacing: .5px; background: #f1f5f9; color: var(--muted);
+  border: 1px solid var(--border); padding: 3px 12px; border-radius: 20px;
+}
+#file-input { display: none; }
+
+.dz-selected { display: none; align-items: center; gap: 14px; text-align: left; }
+.dz-selected.show { display: flex; }
+.dz-pdf-icon {
+  width: 46px; height: 54px; background: #fee2e2; border-radius: 6px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.dz-pdf-label { font-size: 10px; font-weight: 800; color: #dc2626; letter-spacing: .5px; margin-top: 2px; }
+.dz-file-meta { flex: 1; min-width: 0; }
+.dz-file-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dz-file-size { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.dz-file-hint { font-size: 11.5px; color: #94a3b8; margin-top: 5px; }
+.dz-clear {
+  background: none; border: 1px solid var(--border); border-radius: 6px;
+  padding: 5px 10px; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap;
+}
+.dz-clear:hover { background: #f8fafc; color: var(--text); }
+
+.error-bar {
+  display: none; align-items: flex-start; gap: 8px;
+  background: #fef2f2; border: 1px solid #fecaca;
+  border-radius: 8px; padding: .75rem 1rem; font-size: 13px; color: #b91c1c;
+}
+.error-bar.show { display: flex; }
+
+.progress-wrap {
+  display: none; flex-direction: column; gap: 10px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 1.1rem 1.25rem;
+}
+.progress-wrap.show { display: flex; }
+.p-label { font-size: 13px; font-weight: 500; color: var(--text); }
+.p-track  { height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden; }
+.p-fill   {
+  height: 100%; width: 0; border-radius: 3px;
+  background: linear-gradient(90deg, var(--navy), #3b6cb7);
+  transition: width .3s ease;
+}
+.p-steps  { display: flex; gap: 0; }
+.p-step   { flex: 1; display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #94a3b8; }
+.p-step.active { color: var(--navy); font-weight: 600; }
+.p-step.done   { color: var(--green); }
+.p-dot    { width: 7px; height: 7px; border-radius: 50%; background: #cbd5e1; flex-shrink: 0; }
+.p-step.active .p-dot { background: var(--navy); }
+.p-step.done   .p-dot { background: var(--green); }
+
+.btn-convert {
+  width: 100%; padding: 13px; font-size: 15px; font-weight: 600;
+  background: var(--navy); color: #fff; border: none; border-radius: var(--r);
+  cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background .15s, transform .1s;
+}
+.btn-convert:hover:not(:disabled) { background: var(--navy2); }
+.btn-convert:active:not(:disabled) { transform: scale(.99); }
+.btn-convert:disabled { opacity: .42; cursor: not-allowed; }
+
+.result-card {
+  display: none; background: var(--surface);
+  border: 1.5px solid #a7f3d0; border-radius: var(--r); overflow: hidden;
+}
+.result-card.show { display: block; }
+.result-top {
+  background: #ecfdf5; padding: 1rem 1.2rem;
+  display: flex; align-items: center; gap: 12px;
+}
+.result-check {
+  width: 38px; height: 38px; background: var(--green); border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 19px; flex-shrink: 0;
+}
+.result-meta h3  { font-size: 15px; font-weight: 700; color: #065f46; }
+.result-meta p   { font-size: 12.5px; color: #059669; margin-top: 2px; }
+.btn-dl {
+  margin-left: auto; background: var(--green); color: #fff; border: none;
+  border-radius: 8px; padding: 10px 18px; font-size: 13px; font-weight: 600;
+  cursor: pointer; text-decoration: none; display: flex; align-items: center;
+  gap: 6px; white-space: nowrap; transition: background .15s;
+}
+.btn-dl:hover { background: var(--green2); }
+.result-sections { padding: 1rem 1.2rem; border-top: 1px solid #d1fae5; }
+.result-sections h4 {
+  font-size: 11px; font-weight: 700; letter-spacing: .6px;
+  text-transform: uppercase; color: var(--muted); margin-bottom: .75rem;
+}
+.sec-list { display: flex; flex-direction: column; gap: 0; }
+.sec-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: .45rem 0; border-bottom: 1px solid #f1f5f9; font-size: 12.5px;
+}
+.sec-item:last-child { border-bottom: none; }
+.sec-num  {
+  font-size: 10px; font-weight: 700; background: var(--navy); color: #fff;
+  padding: 2px 7px; border-radius: 4px; white-space: nowrap; flex-shrink: 0; margin-top: 1px;
+}
+.sec-name { flex: 1; color: var(--text); }
+.sec-pages{ font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+.btn-again {
+  width: 100%; padding: 10px; font-size: 13px; font-weight: 500;
+  background: transparent; color: var(--muted);
+  border: 1px solid var(--border); border-radius: var(--r); cursor: pointer;
+}
+.btn-again:hover { background: #f8fafc; color: var(--text); }
+
+footer {
+  text-align: center; padding: 1.25rem; font-size: 12px; color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">NIH</div>
+  <span class="htitle">Portfolio Converter</span>
+  <span class="hsub">/ Grant Application Tools</span>
+</header>
+
+<main>
+  <div class="intro">
+    <h2>Convert PDF Portfolio to Single PDF</h2>
+    <p>Upload an NIH grant application portfolio and download a complete, properly formatted single PDF — with rendered form pages, Table of Contents, and all attachments. Runs entirely in your browser.</p>
+  </div>
+
+  <div class="info-box">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-top:1px">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    <p>The output includes <strong>rendered SF424 form pages</strong> with your filled-in data, a <strong>Table of Contents</strong> with accurate page numbers, and all section attachments in NIH order. No files are uploaded anywhere.</p>
+  </div>
+
+  <div id="drop-zone"
+       ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)"
+       onclick="if(!selectedFile) document.getElementById('file-input').click()">
+
+    <div id="dz-empty">
+      <div class="dz-icon">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
+          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <path d="M12 18v-6M9 15l3-3 3 3"/>
+        </svg>
+      </div>
+      <p class="dz-head">Drop your NIH portfolio PDF here</p>
+      <p class="dz-sub">or click to browse</p>
+      <span class="dz-pill">PDF · up to 200 MB</span>
+    </div>
+
+    <div class="dz-selected" id="dz-selected">
+      <div class="dz-pdf-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8">
+          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+        </svg>
+        <span class="dz-pdf-label">PDF</span>
+      </div>
+      <div class="dz-file-meta">
+        <div class="dz-file-name" id="dz-fname"></div>
+        <div class="dz-file-size" id="dz-fsize"></div>
+        <div class="dz-file-hint">Ready to convert — click the button below</div>
+      </div>
+      <button class="dz-clear" onclick="event.stopPropagation(); resetAll()">✕ Remove</button>
+    </div>
+
+    <input type="file" id="file-input" accept=".pdf,application/pdf" onchange="onFileSelect(this.files[0])">
+  </div>
+
+  <div class="error-bar" id="error-bar">
+    <span style="flex-shrink:0">⚠</span><span id="error-msg"></span>
+  </div>
+
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="p-label" id="p-label">Reading portfolio…</div>
+    <div class="p-track"><div class="p-fill" id="p-fill"></div></div>
+    <div class="p-steps">
+      <div class="p-step" id="ps1"><div class="p-dot"></div>Reading</div>
+      <div class="p-step" id="ps2"><div class="p-dot"></div>Rendering forms</div>
+      <div class="p-step" id="ps3"><div class="p-dot"></div>Building TOC</div>
+      <div class="p-step" id="ps4"><div class="p-dot"></div>Merging</div>
+    </div>
+  </div>
+
+  <button class="btn-convert" id="btn-convert" onclick="runConversion()" disabled>
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/>
+    </svg>
+    Convert to Single PDF
+  </button>
+
+  <div class="result-card" id="result-card">
+    <div class="result-top">
+      <div class="result-check">✓</div>
+      <div class="result-meta">
+        <h3>Conversion complete</h3>
+        <p id="r-summary"></p>
+      </div>
+      <a class="btn-dl" id="btn-dl" href="#" download>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+        </svg>
+        Download PDF
+      </a>
+    </div>
+    <div class="result-sections">
+      <h4>What's included</h4>
+      <div class="sec-list" id="sec-list"></div>
+    </div>
+  </div>
+
+  <button class="btn-again" id="btn-again" style="display:none" onclick="resetAll()">
+    ↩ Convert another file
+  </button>
+</main>
+
+<footer>NIH Portfolio Converter · Runs entirely in your browser · No files uploaded anywhere</footer>
+
+<script>
+// ── Multi-CDN loader for pdf-lib ────────────────────────────────────────────
+// Some networks block specific CDN domains (e.g. unpkg.com) while allowing
+// others. Rather than depending on a single CDN and failing outright, try
+// a short list of mirrors in sequence until one succeeds. Each pdf-lib build
+// is identical — only the hosting domain differs — so the first one that
+// loads is used and the rest are skipped.
+window.__pdfLibCdns = [
+  'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+  'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js',
+];
+window.__pdfLibLoadFailed = false;
+window.__pdfLibLoading = true;
+
+function __loadPdfLibFrom(index) {
+  if (index >= window.__pdfLibCdns.length) {
+    // Exhausted every mirror — give up and let the existing guards surface
+    // the friendly "could not load" message.
+    window.__pdfLibLoadFailed = true;
+    window.__pdfLibLoading = false;
+    return;
+  }
+  const s = document.createElement('script');
+  s.src = window.__pdfLibCdns[index];
+  s.onload = function () {
+    window.__pdfLibLoading = false;
+    // PDFLib should now be defined globally by the script that just loaded.
+  };
+  s.onerror = function () {
+    // This mirror failed (blocked, 404, network error) — try the next one.
+    __loadPdfLibFrom(index + 1);
+  };
+  document.head.appendChild(s);
+}
+__loadPdfLibFrom(0);
+</script>
+<script>
+// ── PDFLib availability guard ────────────────────────────────────────────
+// pdf-lib is loaded above via a multi-CDN fallback loader. If every mirror
+// is blocked (corporate firewall, ad-blocker, offline, CDN outage) `PDFLib`
+// never gets defined and every function below that destructures it would
+// throw at parse/load time, silently breaking the entire app. Instead of
+// destructuring PDFLib at the top level, we check for it here and surface a
+// clear, actionable message — the rest of the script still parses and the
+// UI (file picker etc.) stays functional so the user gets useful feedback
+// rather than a dead page.
+//
+// NOTE: this check runs synchronously right after the loader script above
+// kicks off the FIRST CDN attempt — at this point PDFLib may not be defined
+// yet even on the happy path, because script loading is asynchronous. The
+// authoritative check happens later in checkPdfLibOnLoad() (after window
+// 'load') and again right before conversion in runConversion(), by which
+// point all CDN attempts have had time to resolve.
+if (typeof PDFLib === 'undefined') {
+  window.__pdfLibLoadFailed = window.__pdfLibLoadFailed || false;
+}
+
+// Global sanitizer — strips every control character that WinAnsi / pdf-lib
+// standard fonts cannot encode.
+function sanitize(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/[\x00-\x1F\x7F]/g, ' ')
+    .replace(/\uFFFD/g, '')
+    .replace(/ {2,}/g, ' ')
+    .trim();
+}
+
+// ============================================================
+// render_forms.js  — NIH XFA Form Renderer
+// ============================================================
+
+// Destructure defensively: if PDFLib failed to load, fall back to an empty
+// object so these stay `undefined` instead of throwing here. Any attempt to
+// actually use them will be caught by the PDFLib check in runConversion().
+//
+// IMPORTANT: pdf-lib now loads asynchronously via a multi-CDN fallback chain
+// (see the loader script above), so PDFLib may still be undefined at this
+// exact line even on the happy path. Nothing here can safely call PDFLib.rgb
+// yet — doing so would freeze a `null` color forever (the bug this comment
+// block replaces). Color constants below are declared with `let` and stay
+// uninitialized until initColors() runs, which is called from
+// convertPortfolio() after PDFLib is confirmed to be loaded.
+const pdfLibAvailable = (typeof PDFLib !== 'undefined');
+
+const PW = 612, PH = 792;
+const M  = 36;
+const TW = PW - 2 * M;
+
+// Colors — populated by initColors() once PDFLib.rgb is confirmed available.
+// Declared here (rather than computed immediately) so a still-loading CDN
+// fallback chain can't freeze any of these as null.
+let COL_HEADER_BG, COL_HEADER_BG2, COL_LIGHT_BLUE, COL_LIGHT_GRAY,
+    COL_LABEL, COL_VALUE, COL_BORDER, COL_SECTION_BG, COL_WHITE;
+let __colorsInitialized = false;
+
+function initColors() {
+  if (__colorsInitialized) return;
+  if (typeof PDFLib === 'undefined') {
+    throw new Error('Could not load a required library (pdf-lib) from any CDN mirror ' +
+      '(unpkg.com, jsdelivr.net, cdnjs.cloudflare.com). This usually means your network ' +
+      'or firewall is blocking all of them, or this page was opened directly from a file ' +
+      '(e.g. a synced OneDrive/SharePoint folder) rather than through a web browser — try ' +
+      'opening the hosted link instead. Please check your connection and try again.');
+  }
+  const { rgb } = PDFLib;
+  COL_HEADER_BG  = rgb(26/255,  26/255,  46/255);   // dark navy
+  COL_HEADER_BG2 = rgb(46/255,  117/255, 182/255);  // mid-blue (section)
+  COL_LIGHT_BLUE = rgb(217/255, 225/255, 242/255);  // column header bg
+  COL_LIGHT_GRAY = rgb(242/255, 242/255, 242/255);  // total row bg
+  COL_LABEL      = rgb(68/255,  68/255,  68/255);
+  COL_VALUE      = rgb(0, 0, 0);
+  COL_BORDER     = rgb(153/255, 153/255, 153/255);
+  COL_SECTION_BG = rgb(240/255, 240/255, 240/255);
+  COL_WHITE      = rgb(1, 1, 1);
+  __colorsInitialized = true;
+}
+
+const F_SMALL  = 7;
+const F_TINY   = 6;
+const F_NORMAL = 8;
+const F_LABEL  = 6.5;
+
+// ── XFA extraction ─────────────────────────────────────────────────────────
+
+function getXfaFields(doc) {
+  const xml = getXfaXmlString(doc);
+  if (!xml) return {};
+  return flattenXfa(xml);
+}
+
+function getXfaXmlString(doc) {
+  if (typeof PDFLib === 'undefined') return null;
+  const { PDFName, PDFDict, PDFArray, PDFRawStream } = PDFLib;
+  try {
+    const catalog = doc.catalog;
+    const af = catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
+    if (!af) return null;
+    const xfaArr = af.lookupMaybe(PDFName.of('XFA'), PDFArray);
+    if (!xfaArr) return null;
+    const len = xfaArr.size();
+    for (let i = 0; i + 1 < len; i += 2) {
+      const nameObj = xfaArr.lookup(i);
+      const name = pdfStrToJS(nameObj);
+      if (name === 'datasets') {
+        const stream = xfaArr.lookup(i + 1, PDFRawStream);
+        if (!stream) return null;
+        const bytes = PDFLib.decodePDFRawStream(stream).decode();
+        return new TextDecoder('utf-8').decode(bytes);
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+function flattenElement(elem) {
+  const fields = {};
+  function walk(node, path) {
+    const tag = node.tagName.includes(':') ? node.tagName.split(':').pop() : node.tagName;
+    const p = path ? `${path}/${tag}` : tag;
+    const children = Array.from(node.children);
+    const text = sanitize(node.textContent || '');
+    if (children.length === 0 && text) { fields[p] = text; fields[tag] = text; }
+    for (const child of children) walk(child, p);
+  }
+  walk(elem, '');
+  return fields;
+}
+
+function childByLocalName(parent, localName) {
+  for (const child of parent.children) {
+    const tag = child.tagName.includes(':') ? child.tagName.split(':').pop() : child.tagName;
+    if (tag === localName) return child;
+  }
+  return null;
+}
+
+function childrenByLocalName(parent, localName) {
+  const out = [];
+  for (const child of parent.children) {
+    const tag = child.tagName.includes(':') ? child.tagName.split(':').pop() : child.tagName;
+    if (tag === localName) out.push(child);
+  }
+  return out;
+}
+
+function extractBudgetData(xmlStr, formTag = 'RR_Budget_3_0') {
+  if (!xmlStr) return null;
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xmlStr, 'application/xml');
+
+  let node = doc.documentElement;
+  const path = ['data', 'GrantApplicationWrapper', 'GrantApplication', 'Forms', formTag];
+  for (const step of path) {
+    if (!node) break;
+    node = childByLocalName(node, step);
+  }
+
+  let budgetElem = node || null;
+
+  if (budgetElem && formTag !== 'RR_Budget_3_0') {
+    const nested = childByLocalName(budgetElem, 'BudgetAttachments');
+    if (nested) {
+      const innerBudget = childByLocalName(nested, 'RR_Budget_3_0');
+      if (innerBudget) budgetElem = innerBudget;
+    }
+  }
+
+  if (!budgetElem) return null;
+
+  const header = flattenElement(budgetElem);
+
+  // Parse years in detail — we need structured data not just flat fields
+  const yearElems = childrenByLocalName(budgetElem, 'BudgetYear');
+  const years = yearElems.map(yr => parseBudgetYear(yr));
+
+  const summaryElem = childByLocalName(budgetElem, 'BudgetSummary');
+  const summary = summaryElem ? flattenElement(summaryElem) : {};
+
+  return { header, years, summary };
+}
+
+function parseBudgetYear(yearElem) {
+  function gv(tag) {
+    const el = childByLocalName(yearElem, tag);
+    return el ? sanitize(el.textContent || '') : '';
+  }
+  function gcv(parent, tag) {
+    if (!parent) return '';
+    const el = childByLocalName(parent, tag);
+    return el ? sanitize(el.textContent || '') : '';
+  }
+
+  // Key Persons
+  const keyPersonsElem = childByLocalName(yearElem, 'KeyPersons');
+  const keyPersons = [];
+  if (keyPersonsElem) {
+    for (const kp of childrenByLocalName(keyPersonsElem, 'KeyPerson')) {
+      const nameElem = childByLocalName(kp, 'Name');
+      let firstName = '', middleName = '', lastName = '';
+      if (nameElem) {
+        for (const child of nameElem.children) {
+          const tag = child.tagName.split(':').pop();
+          if (tag === 'FirstName')  firstName  = sanitize(child.textContent||'');
+          if (tag === 'MiddleName') middleName = sanitize(child.textContent||'');
+          if (tag === 'LastName')   lastName   = sanitize(child.textContent||'');
+        }
+      }
+      function gpv(tag) {
+        const el = childByLocalName(kp, tag);
+        return el ? sanitize(el.textContent||'') : '';
+      }
+      keyPersons.push({
+        firstName, middleName, lastName,
+        role:       gpv('ProjectRole'),
+        baseSalary: gpv('BaseSalary'),
+        calMonths:  gpv('CalendarMonths'),
+        acadMonths: gpv('AcademicMonths'),
+        sumMonths:  gpv('SummerMonths'),
+        reqSalary:  gpv('RequestedSalary'),
+        fringe:     gpv('FringeBenefits'),
+        funds:      gpv('FundsRequested'),
+      });
+    }
+  }
+
+  // Other Personnel — PostDocAssociates, GraduateStudents, UndergraduateStudents, SecretarialClerical, Other
+  const otherPersonnelElem = childByLocalName(yearElem, 'OtherPersonnel');
+  const otherPersonnel = [];
+  const stdRoles = ['PostDocAssociates','GraduateStudents','UndergraduateStudents','SecretarialClerical'];
+  if (otherPersonnelElem) {
+    for (const tag of stdRoles) {
+      const el = childByLocalName(otherPersonnelElem, tag);
+      if (el) {
+        function opv(t) { const c = childByLocalName(el, t); return c ? sanitize(c.textContent||'') : ''; }
+        const num = opv('NumberOfPersonnel');
+        const role = opv('ProjectRole') || tag.replace(/([A-Z])/g,' $1').trim();
+        if (num || role) {
+          otherPersonnel.push({ tag, num, role,
+            calMonths: opv('CalendarMonths'), acadMonths: opv('AcademicMonths'), sumMonths: opv('SummerMonths'),
+            reqSalary: opv('RequestedSalary'), fringe: opv('FringeBenefits'), funds: opv('FundsRequested') });
+        }
+      }
+    }
+    // Generic "Other" elements
+    for (const el of childrenByLocalName(otherPersonnelElem, 'Other')) {
+      function opv2(t) { const c = childByLocalName(el, t); return c ? sanitize(c.textContent||'') : ''; }
+      const num = opv2('NumberOfPersonnel');
+      const role = opv2('ProjectRole');
+      if (num || role) {
+        otherPersonnel.push({ tag: 'Other', num, role,
+          calMonths: opv2('CalendarMonths'), acadMonths: opv2('AcademicMonths'), sumMonths: opv2('SummerMonths'),
+          reqSalary: opv2('RequestedSalary'), fringe: opv2('FringeBenefits'), funds: opv2('FundsRequested') });
+      }
+    }
+  }
+
+  // Equipment
+  const equipElem = childByLocalName(yearElem, 'Equipment');
+  const equipment = [];
+  if (equipElem) {
+    for (const eq of childrenByLocalName(equipElem, 'EquipmentList')) {
+      const item = childByLocalName(eq, 'EquipmentItem');
+      const funds = childByLocalName(eq, 'FundsRequested');
+      const itemText = item ? sanitize(item.textContent||'') : '';
+      const fundsText = funds ? sanitize(funds.textContent||'') : '';
+      if (itemText) equipment.push({ item: itemText, funds: fundsText });
+    }
+  }
+
+  // Indirect costs
+  const indirectCostsElem = childByLocalName(yearElem, 'IndirectCosts');
+  const indirectCosts = [];
+  if (indirectCostsElem) {
+    for (const ic of childrenByLocalName(indirectCostsElem, 'IndirectCost')) {
+      function icv(t) { const c = childByLocalName(ic, t); return c ? sanitize(c.textContent||'') : ''; }
+      const ct = icv('CostType');
+      if (ct) indirectCosts.push({ type: ct, rate: icv('Rate'), base: icv('Base'), fund: icv('FundRequested') });
+    }
+  }
+
+  // Other Direct Cost items (OtherDirectCost1..10)
+  const otherDirectElem = childByLocalName(yearElem, 'OtherDirectCosts');
+  const otherDirectItems = [];
+  if (otherDirectElem) {
+    for (let i = 1; i <= 10; i++) {
+      const el = childByLocalName(otherDirectElem, `OtherDirectCost${i}`);
+      if (el) {
+        const desc = childByLocalName(el, 'Description');
+        const cost = childByLocalName(el, 'Cost');
+        const descText = desc ? sanitize(desc.textContent||'') : '';
+        const costText = cost ? sanitize(cost.textContent||'') : '';
+        if (descText) otherDirectItems.push({ line: i + 7, desc: descText, cost: costText });
+      }
+    }
+  }
+
+  return {
+    start: gv('BudgetPeriodStartDate'),
+    end:   gv('BudgetPeriodEndDate'),
+    keyPersons,
+    totalKeyPersons: gcv(keyPersonsElem, 'TotalFundForKeyPersons') || gv('TotalFundForKeyPersons'),
+    otherPersonnel,
+    totalOtherPersonnel: gcv(otherPersonnelElem, 'TotalOtherPersonnelFund'),
+    totalCompensation: gv('TotalCompensation'),
+    equipment,
+    totalEquipment: gcv(equipElem, 'TotalFund'),
+    domesticTravel:  gv('DomesticTravelCost'),
+    foreignTravel:   gv('ForeignTravelCost'),
+    totalTravel:     gv('TotalTravelCost'),
+    tuitionFees:     gv('TuitionFeeHealthInsurance'),
+    stipends:        gv('Stipends'),
+    traineeTotal:    gv('TotalCost'),
+    materialsSupplies:    gcv(otherDirectElem, 'MaterialsSupplies'),
+    publicationCosts:     gcv(otherDirectElem, 'PublicationCosts'),
+    consultantServices:   gcv(otherDirectElem, 'ConsultantServices'),
+    adpComputer:          gcv(otherDirectElem, 'ADPComputerServices'),
+    subawardCosts:        gcv(otherDirectElem, 'SubawardConsortiumContractualCosts'),
+    equipRental:          gcv(otherDirectElem, 'EquipmentRentalFee'),
+    alterations:          gcv(otherDirectElem, 'AlterationsRenovations'),
+    otherDirectItems,
+    totalOtherDirect:  gcv(otherDirectElem, 'TotalOtherDirectCost'),
+    directCosts:       gv('DirectCosts'),
+    indirectCosts,
+    totalIndirect:     gcv(indirectCostsElem, 'TotalIndirectCosts'),
+    cognizantAgency:   gv('CognizantFederalAgency'),
+    totalCosts:        gv('TotalCosts'),
+  };
+}
+
+function flattenXfa(xmlStr) {
+  const fields = {};
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xmlStr, 'application/xml');
+  function walk(elem, path) {
+    const tag = elem.tagName.includes(':') ? elem.tagName.split(':').pop() : elem.tagName;
+    const p = path ? `${path}/${tag}` : tag;
+    const children = Array.from(elem.children);
+    const text = sanitize(elem.textContent || '');
+    if (children.length === 0 && text) { fields[p] = text; fields[tag] = text; }
+    for (const child of children) walk(child, p);
+  }
+  if (doc.documentElement) walk(doc.documentElement, '');
+  return fields;
+}
+
+function g(fields, ...keys) {
+  for (const k of keys) if (fields[k]) return fields[k];
+  return '';
+}
+
+function fmtMoney(val) {
+  const n = parseFloat(sanitize(String(val||'')).replace(/,/g,''));
+  if (isNaN(n) || n === 0) return '';
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtMoneyInt(val) {
+  const n = parseFloat(String(val).replace(/,/g,''));
+  if (isNaN(n) || n === 0) return '';
+  return Math.round(n).toLocaleString('en-US');
+}
+
+function fmtDate(d) {
+  if (!d) return '';
+  const parts = d.split('-');
+  if (parts.length === 3) return `${parts[1]}/${parts[2]}/${parts[0]}`;
+  return d;
+}
+
+function fmtMonths(v) {
+  if (!v) return '';
+  const f = parseFloat(v);
+  if (isNaN(f) || f === 0) return '';
+  return f.toFixed(2);
+}
+
+// ── Drawing context ────────────────────────────────────────────────────────
+
+class FormCanvas {
+  constructor(page, fonts) {
+    this.page = page;
+    this.regular = fonts.regular;
+    this.bold = fonts.bold;
+  }
+
+  textWidth(text, bold, size) {
+    const font = bold ? this.bold : this.regular;
+    return font.widthOfTextAtSize(sanitize(String(text)), size);
+  }
+
+  text(str, x, cy, opts = {}) {
+    const { size = F_SMALL, bold = false, color = COL_VALUE, align = 'left', maxLen } = opts;
+    let s = sanitize(String(str));
+    if (!s) return 0;
+    if (maxLen) s = s.slice(0, maxLen);
+    const font = bold ? this.bold : this.regular;
+    let drawX = x;
+    if (align === 'right')  drawX = x - font.widthOfTextAtSize(s, size);
+    else if (align === 'center') drawX = x - font.widthOfTextAtSize(s, size) / 2;
+    this.page.drawText(s, { x: drawX, y: cy, size, font, color });
+    return font.widthOfTextAtSize(s, size);
+  }
+
+  rect(x, cy, w, h, opts = {}) {
+    const { bg, border = true } = opts;
+    if (bg) this.page.drawRectangle({ x, y: cy, width: w, height: h, color: bg });
+    if (border) this.page.drawRectangle({ x, y: cy, width: w, height: h, borderColor: COL_BORDER, borderWidth: 0.4 });
+  }
+
+  line(x1, cy1, x2, cy2, opts = {}) {
+    const { color = COL_BORDER, width = 0.4 } = opts;
+    this.page.drawLine({ start: { x: x1, y: cy1 }, end: { x: x2, y: cy2 }, thickness: width, color });
+  }
+
+  circle(x, cy, r, opts = {}) {
+    const { fill, stroke = COL_VALUE, strokeWidth = 0.5 } = opts;
+    this.page.drawCircle({ x, y: cy, size: r, ...(fill ? { color: fill } : {}), borderColor: stroke, borderWidth: strokeWidth });
+  }
+
+  drawBox(x, cy, w, h, label = '', value = '', opts = {}) {
+    const { bg, boldValue, labelSize = F_LABEL, valueSize = F_NORMAL } = opts;
+    this.rect(x, cy, w, h, { bg });
+    if (label) this.text(label, x + 2, cy + h - labelSize - 1.5, { size: labelSize, color: COL_LABEL });
+    if (value) this.text(value, x + 3, cy + 3, { size: valueSize, bold: boldValue, color: COL_VALUE, maxLen: 60 });
+  }
+
+  drawBoxFit(x, cy, w, h, label = '', value = '', opts = {}) {
+    const { bg, boldValue, labelSize = F_LABEL, valueSize = F_NORMAL } = opts;
+    this.rect(x, cy, w, h, { bg });
+    if (label) this.text(label, x + 2, cy + h - labelSize, { size: labelSize, color: COL_LABEL });
+    if (value) {
+      const maxW = w - 6;
+      const fitted = this.fitText(String(value), boldValue, valueSize, maxW);
+      this.text(fitted, x + 3, cy + 2, { size: valueSize, bold: boldValue, color: COL_VALUE });
+    }
+  }
+
+  fitText(text, bold, size, maxW) {
+    if (this.textWidth(text, bold, size) <= maxW) return text;
+    let lo = 0, hi = text.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      const candidate = text.slice(0, mid) + '…';
+      if (this.textWidth(candidate, bold, size) <= maxW) lo = mid;
+      else hi = mid - 1;
+    }
+    return text.slice(0, lo) + '…';
+  }
+
+  // Greedy word-wrap returning an array of fitted lines (does not draw).
+  // Named distinctly from the existing draw-and-wrap wrapText() above.
+  wrapWords(text, bold, size, maxW) {
+    const words = sanitize(String(text || '')).split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const lines = [];
+    let cur = words[0];
+    for (let i = 1; i < words.length; i++) {
+      const test = cur + ' ' + words[i];
+      if (this.textWidth(test, bold, size) <= maxW) {
+        cur = test;
+      } else {
+        lines.push(cur);
+        cur = words[i];
+      }
+    }
+    lines.push(cur);
+    return lines;
+  }
+
+  // Draw a dark-navy section header bar with white bold text
+  sectionBar(x, cy, w, h, text) {
+    this.rect(x, cy, w, h, { bg: COL_HEADER_BG, border: false });
+    this.text(text, x + 4, cy + (h - F_SMALL) / 2 + 1, { size: F_SMALL, bold: true, color: COL_WHITE });
+  }
+
+  // Draw a light-blue column header cell
+  colHeader(x, cy, w, h, text) {
+    this.rect(x, cy, w, h, { bg: COL_LIGHT_BLUE });
+    // center text vertically
+    const ty = cy + (h - F_TINY) / 2;
+    const textW = this.textWidth(text, true, F_TINY);
+    const tx = x + (w - textW) / 2;
+    this.text(text, tx, ty, { size: F_TINY, bold: true, color: COL_VALUE });
+  }
+
+  // Draw a total/summary row (light gray background)
+  totalRow(x, cy, w, h, label, value) {
+    this.rect(x, cy, w, h, { bg: COL_LIGHT_GRAY });
+    if (label) this.text(label, x + w - this.textWidth(label, true, F_TINY) - 60, cy + (h - F_TINY) / 2 + 1, { size: F_TINY, bold: true });
+    if (value) this.text(value, x + w - 3, cy + (h - F_SMALL) / 2 + 1, { size: F_SMALL, bold: true, align: 'right' });
+  }
+
+  // Draw a data row with a right-aligned value in a fixed-width value column
+  dataRow(x, cy, w, h, label, value, valueColW = 80, labelBold = false) {
+    this.rect(x, cy, w, h, { border: true });
+    if (label) this.text(label, x + 4, cy + (h - F_SMALL) / 2 + 1, { size: F_SMALL, bold: labelBold });
+    if (value) this.text(value, x + w - 3, cy + (h - F_SMALL) / 2 + 1, { size: F_SMALL, align: 'right' });
+  }
+
+  drawSectionLabel(x, cy, w, h, text, bg = COL_SECTION_BG) {
+    this.rect(x, cy, w, h, { bg });
+    this.text(text, x + 2, cy + 3, { size: F_SMALL, bold: true, color: COL_VALUE });
+  }
+
+  drawRadio(x, cy, filled) {
+    this.circle(x, cy, 4, { stroke: COL_VALUE, strokeWidth: 0.5 });
+    if (filled) this.circle(x, cy, 2.5, { fill: COL_VALUE });
+  }
+
+  pageFooter(pageNum, tracking = '', opportunity = '') {
+    this.text(`Tracking Number: ${tracking}`, M, 28.8, { size: 7, color: COL_LABEL });
+    this.text(`Page ${pageNum}`, PW / 2, 28.8, { size: 7, color: COL_LABEL, align: 'center' });
+    this.text(`Opportunity Number: ${opportunity}  Received Date:`, PW - M, 28.8, { size: 7, color: COL_LABEL, align: 'right' });
+  }
+
+  contactHeader(piName) {
+    this.text(`Contact PD/PI: ${piName}`, M, PH - 27.4, { size: 7, color: COL_LABEL });
+  }
+
+  omgHeader(omb = '', exp = '') {
+    this.text(`OMB Number: ${omb}`, PW - M, PH - 20.2, { size: 6.5, color: COL_LABEL, align: 'right' });
+    this.text(`Expiration Date: ${exp}`, PW - M, PH - 30.2, { size: 6.5, color: COL_LABEL, align: 'right' });
+  }
+
+  wrapText(text, x, cy, maxW, size = 7, lineH = 10) {
+    const words = text.split(' ');
+    const lines = [];
+    let line = [];
+    for (const w of words) {
+      const test = [...line, w].join(' ');
+      if (this.textWidth(test, false, size) <= maxW) line.push(w);
+      else { if (line.length) lines.push(line.join(' ')); line = [w]; }
+    }
+    if (line.length) lines.push(line.join(' '));
+    for (const ln of lines) {
+      this.text(ln, x, cy, { size, color: COL_VALUE });
+      cy -= lineH;
+    }
+    return cy;
+  }
+
+  labelValueRow(label, val, x, cy, opts = {}) {
+    const { size = F_SMALL, valueX, rightEdge = PW - M } = opts;
+    this.text(label, x, cy, { size, color: COL_LABEL });
+    const vx = valueX !== undefined ? valueX : x + this.textWidth(label, false, size) + 4;
+    const maxW = rightEdge - vx;
+    const fitted = this.fitText(String(val), false, size, maxW);
+    this.text(fitted, vx, cy, { size, color: COL_VALUE });
+  }
+
+  contactLine(phone, fax, email, x, cy) {
+    const full = `Phone Number*: ${phone}    Fax Number: ${fax}    Email: ${email}`;
+    const maxW = PW - M - x;
+    if (this.textWidth(full, false, F_SMALL) <= maxW) {
+      this.text(full, x, cy, { size: F_SMALL, color: COL_LABEL });
+      return cy - 11;
+    }
+    const line1 = `Phone Number*: ${phone}    Fax Number: ${fax}`;
+    this.text(line1, x, cy, { size: F_SMALL, color: COL_LABEL });
+    cy -= 11;
+    const fitted = this.fitText(`Email: ${email}`, false, F_SMALL, maxW);
+    this.text(fitted, x, cy, { size: F_SMALL, color: COL_LABEL });
+    return cy - 11;
+  }
+}
+
+async function newFormDoc() {
+  const doc = await PDFLib.PDFDocument.create();
+  const page = doc.addPage([PW, PH]);
+  const regular = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  const bold = await doc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+  const fc = new FormCanvas(page, { regular, bold });
+  return { doc, page, fc };
+}
+
+function addPageToSync(doc, existingFc) {
+  const page = doc.addPage([PW, PH]);
+  return new FormCanvas(page, { regular: existingFc.regular, bold: existingFc.bold });
+}
+
+async function addPageTo(doc) {
+  const page = doc.addPage([PW, PH]);
+  const regular = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  const bold = await doc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+  return new FormCanvas(page, { regular, bold });
+}
+
+// ============================================================
+// FULL SF424 R&R BUDGET RENDERER
+// Mirrors the SF424 form layout exactly:
+//   Page 1: Header + Sections A, B, C, D, E
+//   Page 2: Sections F, G, H, I, J, K, L
+// ============================================================
+
+/**
+ * Render one budget period onto TWO pages of an existing doc.
+ * fc is the FormCanvas for page 1; fc2 is created internally for page 2.
+ */
+function renderBudgetPeriodPages(doc, fc, yearData, periodNum, orgName, uei, budgetType, isSubaward) {
+  const label = isSubaward
+    ? `RESEARCH & RELATED BUDGET (Subaward) - Budget Period ${periodNum}`
+    : `RESEARCH & RELATED BUDGET - Budget Period ${periodNum}`;
+
+  // ── PAGE 1 ──────────────────────────────────────────────────────────────
+  fc.omgHeader('4040-0001', '12/31/2022');
+
+  const ROW_H    = 16;  // standard data row height — generous for readability
+  const HDR_H    = 13;  // section header bar height
+  const COL_H    = 14;  // column header row height
+  const PAD_L    = 4;   // text left padding inside any cell
+  const PAD_R    = 4;   // text right padding inside any cell
+
+  // Vertically center text inside a cell of given height at bottom-coord cy
+  // Returns the y baseline for text drawn inside [cy - h .. cy]
+  function midY(cy, h, size) { return cy - h + (h - size) / 2 + size * 0.75; }
+
+  let cy = PH - M - 8;
+
+  // Title
+  fc.text(label, PW / 2, cy, { size: 9, bold: true, align: 'center' });
+  cy -= 14;
+
+  // ── UEI / Org row ─────────────────────────────────────────────────────
+  const ueiH = 13;
+  fc.text('UEI:', M, midY(cy, ueiH, F_TINY), { size: F_TINY, bold: true, color: COL_LABEL });
+  fc.rect(M + 22, cy - ueiH, 110, ueiH, {});
+  fc.text(uei, M + 24, midY(cy, ueiH, F_SMALL), { size: F_SMALL });
+  fc.text('Enter name of Organization:', M + 140, midY(cy, ueiH, F_TINY), { size: F_TINY, bold: true, color: COL_LABEL });
+  fc.rect(M + 270, cy - ueiH, TW - 270, ueiH, {});
+  fc.text(fc.fitText(orgName, false, F_SMALL, TW - 274), M + 272, midY(cy, ueiH, F_SMALL), { size: F_SMALL });
+  cy -= ueiH + 6;
+
+  // ── Budget Type / Period / Dates ──────────────────────────────────────
+  const dtH = 13;
+  const radioY = cy - dtH / 2;  // vertical center of this row, for radio circles
+  fc.text('Budget Type:', M, midY(cy, dtH, F_TINY), { size: F_TINY, bold: true, color: COL_LABEL });
+  fc.drawRadio(M + 66, radioY, !isSubaward);
+  fc.text('Project', M + 74, midY(cy, dtH, F_TINY), { size: F_TINY });
+  fc.drawRadio(M + 108, radioY, isSubaward);
+  fc.text('Subaward/Consortium', M + 116, midY(cy, dtH, F_TINY), { size: F_TINY });
+  fc.text('Budget Period:', M + 232, midY(cy, dtH, F_TINY), { size: F_TINY, bold: true, color: COL_LABEL });
+  fc.rect(M + 298, cy - dtH, 18, dtH, {});
+  fc.text(String(periodNum), M + 300, midY(cy, dtH, F_SMALL), { size: F_SMALL, bold: true });
+  fc.text('Start Date:', M + 320, midY(cy, dtH, F_TINY), { size: F_TINY, bold: true, color: COL_LABEL });
+  fc.rect(M + 362, cy - dtH, 62, dtH, {});
+  fc.text(fmtDate(yearData.start), M + 364, midY(cy, dtH, F_SMALL), { size: F_SMALL });
+  fc.text('End Date:', M + 428, midY(cy, dtH, F_TINY), { size: F_TINY, bold: true, color: COL_LABEL });
+  fc.rect(M + 466, cy - dtH, 74, dtH, {});
+  fc.text(fmtDate(yearData.end), M + 468, midY(cy, dtH, F_SMALL), { size: F_SMALL });
+  cy -= dtH + 6;
+
+
+  // ── SECTION A: Senior/Key Person ──────────────────────────────────────
+  fc.sectionBar(M, cy, TW, HDR_H, 'A. Senior/Key Person');
+  cy -= HDR_H;
+
+  // Column headers — widths must sum to TW
+  const SKP_COLS = [
+    { w: 22,  label: 'Pfx' },
+    { w: 54,  label: 'First' },
+    { w: 36,  label: 'Middle' },
+    { w: 62,  label: 'Last' },
+    { w: 20,  label: 'Sfx' },
+    { w: 60,  label: 'Base Sal. ($)' },
+    { w: 26,  label: 'Cal.' },
+    { w: 26,  label: 'Acad.' },
+    { w: 26,  label: 'Sum.' },
+    { w: 60,  label: 'Req. Sal. ($)' },
+    { w: 55,  label: 'Fringe ($)' },
+    { w: 93,  label: 'Funds Req. ($)' },
+  ];
+  const skpSum = SKP_COLS.reduce((s, c) => s + c.w, 0);
+  SKP_COLS[SKP_COLS.length - 1].w += (TW - skpSum);
+
+  let cx = M;
+  for (const col of SKP_COLS) {
+    fc.colHeader(cx, cy, col.w, COL_H, col.label);
+    cx += col.w;
+  }
+  cy -= COL_H;
+
+  // ── Key person rows ────────────────────────────────────────────────────
+  const KP_DATA_H = ROW_H;    // name/salary row
+  const KP_ROLE_H = ROW_H;    // project role sub-row (same height = consistent)
+
+  for (const kp of yearData.keyPersons) {
+    // Data row — name and salary cells
+    cx = M;
+    const vals = [
+      kp.prefix || '', kp.firstName, kp.middleName, kp.lastName, kp.suffix || '',
+      fmtMoney(kp.baseSalary),
+      fmtMonths(kp.calMonths), fmtMonths(kp.acadMonths), fmtMonths(kp.sumMonths),
+      fmtMoney(kp.reqSalary), fmtMoney(kp.fringe), fmtMoney(kp.funds),
+    ];
+    for (let i = 0; i < SKP_COLS.length; i++) {
+      const col = SKP_COLS[i];
+      fc.rect(cx, cy - KP_DATA_H, col.w, KP_DATA_H, {});
+      if (vals[i]) {
+        const vt = fc.fitText(String(vals[i]), false, F_TINY, col.w - PAD_L - PAD_R);
+        const vy = midY(cy, KP_DATA_H, F_TINY);
+        if (i >= 5) fc.text(vt, cx + col.w - PAD_R, vy, { size: F_TINY, align: 'right' });
+        else        fc.text(vt, cx + PAD_L,          vy, { size: F_TINY });
+      }
+      cx += col.w;
+    }
+    cy -= KP_DATA_H;
+
+    // Project Role row — its own full-width bordered cell below the data row
+    fc.rect(M, cy - KP_ROLE_H, TW, KP_ROLE_H, {});
+    const roleY = midY(cy, KP_ROLE_H, F_TINY);
+    const roleLabel = 'Project Role:';
+    fc.text(roleLabel, M + PAD_L, roleY, { size: F_TINY, bold: true, color: COL_LABEL });
+    const roleLabelW = fc.textWidth(roleLabel, true, F_TINY) + 8;
+    if (kp.role) {
+      fc.text(fc.fitText(kp.role, false, F_TINY, TW - roleLabelW - PAD_R - 4), M + PAD_L + roleLabelW, roleY, { size: F_TINY });
+    }
+    cy -= KP_ROLE_H;
+  }
+
+  // ── Additional Key Persons + Total rows ────────────────────────────────
+  const totalKP = yearData.totalKeyPersons ||
+    (yearData.keyPersons.length > 0
+      ? yearData.keyPersons.reduce((s, kp) => s + parseFloat(kp.funds || 0), 0).toFixed(0)
+      : '');
+
+  // Additional Senior Key Persons row
+  fc.rect(M, cy - ROW_H, TW, ROW_H, {});
+  const addY = midY(cy, ROW_H, F_TINY);
+  fc.text('Additional Senior Key Persons:', M + PAD_L, addY, { size: F_TINY, color: COL_LABEL });
+  const addLblW = fc.textWidth('Additional Senior Key Persons:', false, F_TINY) + 8;
+  const addBoxW = 100;
+  fc.rect(M + PAD_L + addLblW, cy - ROW_H + 3, addBoxW, ROW_H - 6, {});
+  const noteX = M + PAD_L + addLblW + addBoxW + 6;
+  const noteText = 'Total Funds requested for all Senior Key Persons in the attached file';
+  fc.text(fc.fitText(noteText, false, F_TINY, M + TW - 82 - noteX), noteX, addY, { size: F_TINY, color: COL_LABEL });
+  fc.rect(M + TW - 80, cy - ROW_H + 3, 80, ROW_H - 6, {});
+  cy -= ROW_H;
+
+  // Total Senior/Key Person row
+  const totValW = 80;
+  fc.rect(M, cy - ROW_H, TW - totValW, ROW_H, { bg: COL_LIGHT_GRAY, border: false });
+  fc.rect(M, cy - ROW_H, TW - totValW, ROW_H, {});
+  const totKpY = midY(cy, ROW_H, F_TINY);
+  fc.text('Total Senior/Key Person',
+    M + TW - totValW - fc.textWidth('Total Senior/Key Person', true, F_TINY) - 8,
+    totKpY, { size: F_TINY, bold: true });
+  fc.rect(M + TW - totValW, cy - ROW_H, totValW, ROW_H, { bg: COL_LIGHT_GRAY });
+  fc.text(fmtMoneyInt(totalKP), M + TW - PAD_R, totKpY, { size: F_SMALL, bold: true, align: 'right' });
+  cy -= ROW_H + 6;
+
+  // ── SECTION B: Other Personnel ────────────────────────────────────────
+  fc.sectionBar(M, cy, TW, HDR_H, 'B. Other Personnel');
+  cy -= HDR_H;
+
+  const OP_COLS = [
+    { w: 60,  label: 'Number of\nPersonnel' },
+    { w: 155, label: 'Project Role' },
+    { w: 30,  label: 'Cal.' },
+    { w: 30,  label: 'Acad.' },
+    { w: 30,  label: 'Sum.' },
+    { w: 70,  label: 'Req. Salary ($)' },
+    { w: 65,  label: 'Fringe ($)' },
+    { w: 0,   label: 'Funds Req. ($)' },
+  ];
+  const opSum = OP_COLS.reduce((s, c) => s + c.w, 0);
+  OP_COLS[OP_COLS.length - 1].w = TW - opSum;
+
+  cx = M;
+  for (const col of OP_COLS) {
+    fc.colHeader(cx, cy, col.w, COL_H, col.label);
+    cx += col.w;
+  }
+  cy -= COL_H;
+
+  const stdOrder = [
+    { tag: 'PostDocAssociates',     label: 'Post Doctoral Associates' },
+    { tag: 'GraduateStudents',      label: 'Graduate Students' },
+    { tag: 'UndergraduateStudents', label: 'Undergraduate Students' },
+    { tag: 'SecretarialClerical',   label: 'Secretarial/Clerical' },
+  ];
+
+  const opByTag = {};
+  for (const op of yearData.otherPersonnel) {
+    if (!opByTag[op.tag]) opByTag[op.tag] = [];
+    opByTag[op.tag].push(op);
+  }
+
+  function drawOpRow(num, role, cal, acad, sum, reqSal, fringe, funds) {
+    cx = M;
+    const vals = [
+      num, role,
+      fmtMonths(cal), fmtMonths(acad), fmtMonths(sum),
+      fmtMoney(reqSal), fmtMoney(fringe), fmtMoney(funds),
+    ];
+    for (let i = 0; i < OP_COLS.length; i++) {
+      const col = OP_COLS[i];
+      fc.rect(cx, cy - ROW_H, col.w, ROW_H, {});
+      if (vals[i]) {
+        const vt  = fc.fitText(String(vals[i]), false, F_TINY, col.w - PAD_L - PAD_R);
+        const vy  = midY(cy, ROW_H, F_TINY);
+        if (i === 0)      fc.text(vt, cx + col.w / 2, vy, { size: F_TINY, align: 'center' });
+        else if (i === 1) fc.text(vt, cx + PAD_L,      vy, { size: F_TINY });
+        else              fc.text(vt, cx + col.w - PAD_R, vy, { size: F_TINY, align: 'right' });
+      }
+      cx += col.w;
+    }
+    cy -= ROW_H;
+  }
+
+  for (const { tag, label: roleLabel } of stdOrder) {
+    const ops = opByTag[tag] || [];
+    if (ops.length > 0) {
+      for (const op of ops) drawOpRow(op.num, op.role || roleLabel, op.calMonths, op.acadMonths, op.sumMonths, op.reqSalary, op.fringe, op.funds);
+    } else {
+      drawOpRow('', roleLabel, '', '', '', '', '', '');
+    }
+  }
+  for (const op of (opByTag['Other'] || [])) {
+    drawOpRow(op.num, op.role, op.calMonths, op.acadMonths, op.sumMonths, op.reqSalary, op.fringe, op.funds);
+  }
+
+  // Section B totals
+  const numOther  = yearData.otherPersonnel.reduce((s, op) => s + parseInt(op.num || 0, 10), 0);
+  const totalOP   = yearData.totalOtherPersonnel;
+  const totalComp = yearData.totalCompensation;
+
+  fc.rect(M, cy - ROW_H, TW - totValW, ROW_H, { bg: COL_LIGHT_GRAY, border: false });
+  fc.rect(M, cy - ROW_H, TW - totValW, ROW_H, {});
+  const totOpY = midY(cy, ROW_H, F_TINY);
+  if (numOther > 0) fc.text(String(numOther), M + 28, totOpY, { size: F_TINY, align: 'center' });
+  fc.text('Total Number Other Personnel', M + 62, totOpY, { size: F_TINY, bold: true });
+  fc.text('Total Other Personnel',
+    M + TW - totValW - fc.textWidth('Total Other Personnel', true, F_TINY) - 8,
+    totOpY, { size: F_TINY, bold: true });
+  fc.rect(M + TW - totValW, cy - ROW_H, totValW, ROW_H, { bg: COL_LIGHT_GRAY });
+  fc.text(fmtMoneyInt(totalOP), M + TW - PAD_R, totOpY, { size: F_SMALL, bold: true, align: 'right' });
+  cy -= ROW_H;
+
+  fc.rect(M, cy - ROW_H, TW - totValW, ROW_H, { bg: COL_LIGHT_GRAY, border: false });
+  fc.rect(M, cy - ROW_H, TW - totValW, ROW_H, {});
+  const totCompY = midY(cy, ROW_H, F_TINY);
+  fc.text('Total Salary, Wages and Fringe Benefits (A+B)',
+    M + TW - totValW - fc.textWidth('Total Salary, Wages and Fringe Benefits (A+B)', true, F_TINY) - 8,
+    totCompY, { size: F_TINY, bold: true });
+  fc.rect(M + TW - totValW, cy - ROW_H, totValW, ROW_H, { bg: COL_LIGHT_GRAY });
+  fc.text(fmtMoneyInt(totalComp), M + TW - PAD_R, totCompY, { size: F_SMALL, bold: true, align: 'right' });
+  cy -= ROW_H + 6;
+
+  const VC = totValW;
+
+  // ── SECTION C: Equipment ──────────────────────────────────────────────
+  fc.sectionBar(M, cy, TW, HDR_H, 'C. Equipment Description');
+  cy -= HDR_H;
+  fc.text('List items and dollar amount for each item exceeding $5,000', M + PAD_L, cy - 2, { size: F_TINY, color: COL_LABEL });
+  cy -= 10;
+
+  fc.colHeader(M, cy, TW - VC, COL_H, 'Equipment Item');
+  fc.colHeader(M + TW - VC, cy, VC, COL_H, 'Funds Requested ($)');
+  cy -= COL_H;
+
+  if (yearData.equipment.length > 0) {
+    for (const eq of yearData.equipment) {
+      if (eq.item) {
+        fc.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+        fc.text(fc.fitText(eq.item, false, F_TINY, TW - VC - PAD_L - PAD_R), M + PAD_L, midY(cy, ROW_H, F_TINY), { size: F_TINY });
+        fc.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, {});
+        fc.text(fmtMoney(eq.funds), M + TW - PAD_R, midY(cy, ROW_H, F_TINY), { size: F_TINY, align: 'right' });
+        cy -= ROW_H;
+      }
+    }
+  } else {
+    fc.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+    fc.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, {});
+    cy -= ROW_H;
+  }
+
+  // Additional equipment + total
+  fc.rect(M, cy - ROW_H, TW, ROW_H, {});
+  const aeY = midY(cy, ROW_H, F_TINY);
+  fc.text('Additional Equipment:', M + PAD_L, aeY, { size: F_TINY, color: COL_LABEL });
+  const aeLblW = fc.textWidth('Additional Equipment:', false, F_TINY) + 8;
+  fc.rect(M + PAD_L + aeLblW, cy - ROW_H + 3, 110, ROW_H - 6, {});
+  fc.text('Total funds requested for all equipment listed in the attached file',
+    M + PAD_L + aeLblW + 115, aeY, { size: F_TINY, color: COL_LABEL });
+  fc.rect(M + TW - 80, cy - ROW_H + 3, 80, ROW_H - 6, {});
+  cy -= ROW_H;
+
+  fc.rect(M, cy - ROW_H, TW - VC, ROW_H, { bg: COL_LIGHT_GRAY, border: false });
+  fc.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+  fc.text('Total Equipment',
+    M + TW - VC - fc.textWidth('Total Equipment', true, F_TINY) - 8,
+    midY(cy, ROW_H, F_TINY), { size: F_TINY, bold: true });
+  fc.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, { bg: COL_LIGHT_GRAY });
+  fc.text(fmtMoneyInt(yearData.totalEquipment), M + TW - PAD_R, midY(cy, ROW_H, F_TINY), { size: F_SMALL, bold: true, align: 'right' });
+  cy -= ROW_H + 6;
+
+  // ── SECTION D: Travel ─────────────────────────────────────────────────
+  fc.sectionBar(M, cy, TW, HDR_H, 'D. Travel');
+  cy -= HDR_H;
+  fc.colHeader(M, cy, TW - VC, COL_H, '');
+  fc.colHeader(M + TW - VC, cy, VC, COL_H, 'Funds Requested ($)');
+  cy -= COL_H;
+
+  for (const [num, rowLabel, val] of [
+    ['1.', 'Domestic Travel Costs (Incl. Canada, Mexico and U.S. Possessions)', yearData.domesticTravel],
+    ['2.', 'Foreign Travel Costs', yearData.foreignTravel],
+  ]) {
+    fc.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+    fc.text(`${num}  ${rowLabel}`, M + PAD_L, midY(cy, ROW_H, F_TINY), { size: F_TINY });
+    fc.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, {});
+    if (val) fc.text(fmtMoney(val), M + TW - PAD_R, midY(cy, ROW_H, F_TINY), { size: F_TINY, align: 'right' });
+    cy -= ROW_H;
+  }
+  fc.rect(M, cy - ROW_H, TW - VC, ROW_H, { bg: COL_LIGHT_GRAY, border: false });
+  fc.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+  fc.text('Total Travel Cost', M + TW - VC - fc.textWidth('Total Travel Cost', true, F_TINY) - 8,
+    midY(cy, ROW_H, F_TINY), { size: F_TINY, bold: true });
+  fc.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, { bg: COL_LIGHT_GRAY });
+  fc.text(fmtMoneyInt(yearData.totalTravel), M + TW - PAD_R, midY(cy, ROW_H, F_TINY), { size: F_SMALL, bold: true, align: 'right' });
+  cy -= ROW_H + 6;
+
+  // ── SECTION E: Participant/Trainee Support Costs ───────────────────────
+  fc.sectionBar(M, cy, TW, HDR_H, 'E. Participant/Trainee Support Costs');
+  cy -= HDR_H;
+  fc.colHeader(M, cy, TW - VC, COL_H, '');
+  fc.colHeader(M + TW - VC, cy, VC, COL_H, 'Funds Requested ($)');
+  cy -= COL_H;
+
+  for (const [num, rowLabel, val] of [
+    ['1.', 'Tuition/Fees/Health Insurance', yearData.tuitionFees],
+    ['2.', 'Stipends', yearData.stipends],
+    ['3.', 'Travel', ''],
+    ['4.', 'Subsistence', ''],
+    ['5.', 'Other', ''],
+  ]) {
+    fc.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+    fc.text(`${num}  ${rowLabel}`, M + PAD_L, midY(cy, ROW_H, F_TINY), { size: F_TINY });
+    fc.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, {});
+    if (val) fc.text(fmtMoney(val), M + TW - PAD_R, midY(cy, ROW_H, F_TINY), { size: F_TINY, align: 'right' });
+    cy -= ROW_H;
+  }
+  fc.rect(M, cy - ROW_H, TW - VC, ROW_H, { bg: COL_LIGHT_GRAY, border: false });
+  fc.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+  fc.text('Number of Participants/Trainees', M + PAD_L, midY(cy, ROW_H, F_TINY), { size: F_TINY });
+  fc.text('Total Participant/Trainee Support Costs',
+    M + TW - VC - fc.textWidth('Total Participant/Trainee Support Costs', true, F_TINY) - 8,
+    midY(cy, ROW_H, F_TINY), { size: F_TINY, bold: true });
+  fc.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, { bg: COL_LIGHT_GRAY });
+  if (yearData.traineeTotal) fc.text(fmtMoneyInt(yearData.traineeTotal), M + TW - PAD_R, midY(cy, ROW_H, F_TINY), { size: F_SMALL, bold: true, align: 'right' });
+
+  // ── PAGE 2 ──────────────────────────────────────────────────────────────
+  const fc2 = addPageToSync(doc, fc);
+  fc2.omgHeader('4040-0001', '12/31/2022');
+  cy = PH - M - 8;
+
+  fc2.text(label + ' (continued)', PW / 2, cy, { size: 9, bold: true, align: 'center' });
+  cy -= 14;
+
+  // Helper — same midY for fc2
+  function midY2(cy2, h, size) { return cy2 - h + (h - size) / 2 + size * 0.75; }
+
+  // ── SECTION F: Other Direct Costs ─────────────────────────────────────
+  fc2.sectionBar(M, cy, TW, HDR_H, 'F. Other Direct Costs');
+  cy -= HDR_H;
+  fc2.colHeader(M, cy, TW - VC, COL_H, '');
+  fc2.colHeader(M + TW - VC, cy, VC, COL_H, 'Funds Requested ($)');
+  cy -= COL_H;
+
+  const odMap = {};
+  for (const od of yearData.otherDirectItems) odMap[od.line] = od;
+
+  const stdF = [
+    [1, 'Materials and Supplies',                  yearData.materialsSupplies],
+    [2, 'Publication Costs',                       yearData.publicationCosts],
+    [3, 'Consultant Services',                     yearData.consultantServices],
+    [4, 'ADP/Computer Services',                   yearData.adpComputer],
+    [5, 'Subawards/Consortium/Contractual Costs',  yearData.subawardCosts],
+    [6, 'Equipment or Facility Rental/User Fees',  yearData.equipRental],
+    [7, 'Alterations and Renovations',             yearData.alterations],
+  ];
+
+  for (const [num, rowLabel, val] of stdF) {
+    fc2.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+    fc2.text(fc2.fitText(`${num}.  ${rowLabel}`, false, F_TINY, TW - VC - PAD_L - PAD_R), M + PAD_L, midY2(cy, ROW_H, F_TINY), { size: F_TINY });
+    fc2.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, {});
+    if (val) fc2.text(fmtMoney(val), M + TW - PAD_R, midY2(cy, ROW_H, F_TINY), { size: F_TINY, align: 'right' });
+    cy -= ROW_H;
+  }
+
+  for (let lineNum = 8; lineNum <= 17; lineNum++) {
+    const od = odMap[lineNum] || {};
+    fc2.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+    fc2.text(fc2.fitText(`${lineNum - 7}.  ${od.desc || ''}`, false, F_TINY, TW - VC - PAD_L - PAD_R), M + PAD_L, midY2(cy, ROW_H, F_TINY), { size: F_TINY });
+    fc2.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, {});
+    if (od.cost) fc2.text(fmtMoney(od.cost), M + TW - PAD_R, midY2(cy, ROW_H, F_TINY), { size: F_TINY, align: 'right' });
+    cy -= ROW_H;
+  }
+
+  fc2.rect(M, cy - ROW_H, TW - VC, ROW_H, { bg: COL_LIGHT_GRAY, border: false });
+  fc2.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+  fc2.text('Total Other Direct Costs',
+    M + TW - VC - fc2.textWidth('Total Other Direct Costs', true, F_TINY) - 8,
+    midY2(cy, ROW_H, F_TINY), { size: F_TINY, bold: true });
+  fc2.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, { bg: COL_LIGHT_GRAY });
+  fc2.text(fmtMoneyInt(yearData.totalOtherDirect), M + TW - PAD_R, midY2(cy, ROW_H, F_TINY), { size: F_SMALL, bold: true, align: 'right' });
+  cy -= ROW_H + 6;
+
+  // ── SECTION G: Direct Costs ───────────────────────────────────────────
+  fc2.sectionBar(M, cy, TW, HDR_H, 'G. Direct Costs');
+  cy -= HDR_H;
+  fc2.rect(M, cy - ROW_H, TW - VC, ROW_H, { bg: COL_LIGHT_GRAY, border: false });
+  fc2.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+  fc2.text('Total Direct Costs (A thru F)',
+    M + TW - VC - fc2.textWidth('Total Direct Costs (A thru F)', true, F_TINY) - 8,
+    midY2(cy, ROW_H, F_TINY), { size: F_TINY, bold: true });
+  fc2.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, { bg: COL_LIGHT_GRAY });
+  fc2.text(fmtMoneyInt(yearData.directCosts), M + TW - PAD_R, midY2(cy, ROW_H, F_TINY), { size: F_SMALL, bold: true, align: 'right' });
+  cy -= ROW_H + 6;
+
+  // ── SECTION H: Indirect Costs ─────────────────────────────────────────
+  fc2.sectionBar(M, cy, TW, HDR_H, 'H. Indirect Costs');
+  cy -= HDR_H;
+
+  const IC_COLS = [
+    { w: TW * 0.35, label: 'Indirect Cost Type' },
+    { w: TW * 0.22, label: 'Indirect Cost Rate (%)' },
+    { w: TW * 0.22, label: 'Indirect Cost Base ($)' },
+    { w: TW * 0.21, label: 'Funds Requested ($)' },
+  ];
+  let cx2 = M;
+  for (const col of IC_COLS) {
+    fc2.colHeader(cx2, cy, col.w, COL_H, col.label);
+    cx2 += col.w;
+  }
+  cy -= COL_H;
+
+  for (const ic of yearData.indirectCosts) {
+    cx2 = M;
+    const icY = midY2(cy, ROW_H, F_TINY);
+    fc2.rect(cx2, cy - ROW_H, IC_COLS[0].w, ROW_H, {});
+    fc2.text(fc2.fitText(ic.type, false, F_TINY, IC_COLS[0].w - PAD_L - PAD_R), cx2 + PAD_L, icY, { size: F_TINY });
+    cx2 += IC_COLS[0].w;
+    fc2.rect(cx2, cy - ROW_H, IC_COLS[1].w, ROW_H, {});
+    fc2.text(ic.rate, cx2 + IC_COLS[1].w / 2, icY, { size: F_TINY, align: 'center' });
+    cx2 += IC_COLS[1].w;
+    fc2.rect(cx2, cy - ROW_H, IC_COLS[2].w, ROW_H, {});
+    fc2.text(fmtMoney(ic.base), cx2 + IC_COLS[2].w - PAD_R, icY, { size: F_TINY, align: 'right' });
+    cx2 += IC_COLS[2].w;
+    fc2.rect(cx2, cy - ROW_H, IC_COLS[3].w, ROW_H, {});
+    fc2.text(fmtMoney(ic.fund), cx2 + IC_COLS[3].w - PAD_R, icY, { size: F_TINY, align: 'right' });
+    cy -= ROW_H;
+  }
+
+  const icTotW = IC_COLS[0].w + IC_COLS[1].w + IC_COLS[2].w;
+  fc2.rect(M, cy - ROW_H, icTotW, ROW_H, { bg: COL_LIGHT_GRAY, border: false });
+  fc2.rect(M, cy - ROW_H, icTotW, ROW_H, {});
+  fc2.text('Total Indirect Costs',
+    M + icTotW - fc2.textWidth('Total Indirect Costs', true, F_TINY) - 8,
+    midY2(cy, ROW_H, F_TINY), { size: F_TINY, bold: true });
+  fc2.rect(M + icTotW, cy - ROW_H, IC_COLS[3].w, ROW_H, { bg: COL_LIGHT_GRAY });
+  fc2.text(fmtMoneyInt(yearData.totalIndirect), M + TW - PAD_R, midY2(cy, ROW_H, F_TINY), { size: F_SMALL, bold: true, align: 'right' });
+  cy -= ROW_H + 4;
+
+  // Cognizant agency
+  const cog = (yearData.cognizantAgency || '').replace(/&amp;/g, '&');
+  fc2.text('Cognizant Federal Agency (Agency Name, POC Name, and POC Phone Number):', M + PAD_L, cy, { size: F_TINY, bold: true, color: COL_LABEL });
+  cy -= 11;
+  fc2.rect(M, cy - ROW_H, TW, ROW_H, {});
+  if (cog) fc2.text(fc2.fitText(cog, false, F_TINY, TW - PAD_L - PAD_R), M + PAD_L, midY2(cy, ROW_H, F_TINY), { size: F_TINY });
+  cy -= ROW_H + 6;
+
+  // ── SECTION I: Total Direct and Indirect ──────────────────────────────
+  fc2.sectionBar(M, cy, TW, HDR_H, 'I. Total Direct and Indirect Costs');
+  cy -= HDR_H;
+  fc2.rect(M, cy - ROW_H, TW - VC, ROW_H, { bg: COL_LIGHT_GRAY, border: false });
+  fc2.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+  fc2.text('Total Direct and Indirect Institutional Costs (G + H)',
+    M + TW - VC - fc2.textWidth('Total Direct and Indirect Institutional Costs (G + H)', true, F_TINY) - 8,
+    midY2(cy, ROW_H, F_TINY), { size: F_TINY, bold: true });
+  fc2.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, { bg: COL_LIGHT_GRAY });
+  fc2.text(fmtMoneyInt(yearData.totalCosts), M + TW - PAD_R, midY2(cy, ROW_H, F_TINY), { size: F_SMALL, bold: true, align: 'right' });
+  cy -= ROW_H + 6;
+
+  // ── SECTION J: Fee ────────────────────────────────────────────────────
+  fc2.sectionBar(M, cy, TW, HDR_H, 'J. Fee');
+  cy -= HDR_H;
+  fc2.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+  fc2.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, {});
+  cy -= ROW_H + 6;
+
+  // ── SECTION K: Total Costs and Fee ────────────────────────────────────
+  fc2.sectionBar(M, cy, TW, HDR_H, 'K. Total Costs and Fee');
+  cy -= HDR_H;
+  fc2.rect(M, cy - ROW_H, TW - VC, ROW_H, { bg: COL_LIGHT_GRAY, border: false });
+  fc2.rect(M, cy - ROW_H, TW - VC, ROW_H, {});
+  fc2.text('Total Costs and Fee (I + J)',
+    M + TW - VC - fc2.textWidth('Total Costs and Fee (I + J)', true, F_TINY) - 8,
+    midY2(cy, ROW_H, F_TINY), { size: F_TINY, bold: true });
+  fc2.rect(M + TW - VC, cy - ROW_H, VC, ROW_H, { bg: COL_LIGHT_GRAY });
+  fc2.text(fmtMoneyInt(yearData.totalCosts), M + TW - PAD_R, midY2(cy, ROW_H, F_TINY), { size: F_SMALL, bold: true, align: 'right' });
+  cy -= ROW_H + 6;
+
+  // ── SECTION L: Budget Justification ───────────────────────────────────
+  fc2.sectionBar(M, cy, TW, HDR_H, 'L. Budget Justification');
+  cy -= HDR_H;
+  fc2.rect(M, cy - ROW_H, TW, ROW_H, {});
+  const ljY = midY2(cy, ROW_H, F_TINY);
+  fc2.text('(Only attach one file.)', M + PAD_L, ljY, { size: F_TINY, color: COL_LABEL });
+  const ljLblW = fc2.textWidth('(Only attach one file.)', false, F_TINY) + 10;
+  fc2.rect(M + ljLblW, cy - ROW_H + 3, TW - ljLblW - 2, ROW_H - 6, {});
+}
+
+/**
+ * Render the cumulative budget summary page.
+ * Mirrors the SF424 Cumulative Budget form layout.
+ */
+function renderBudgetCumulativeFull(fc, allYears, label) {
+  fc.omgHeader('4040-0001', '12/31/2022');
+
+  let cy = PH - M - 8;
+  fc.text(label, PW / 2, cy, { size: 9, bold: true, align: 'center' });
+  cy -= 14;
+
+  const ROW_H = 11;
+
+  // Column header
+  fc.colHeader(M, cy, TW - 80, ROW_H, '');
+  fc.colHeader(M + TW - 80, cy, 80, ROW_H, 'Totals ($)');
+  cy -= ROW_H;
+
+  function sumF(field) {
+    return allYears.reduce((s, yr) => s + parseFloat(String(yr[field]||'0').replace(/,/g,'')||0), 0);
+  }
+
+  function cumRow(label, value, isBold = false, isSection = false) {
+    if (cy < 60) return;
+    const bg = isSection ? COL_LIGHT_GRAY : null;
+    fc.rect(M, cy, TW - 80, ROW_H, { bg });
+    fc.text(fc.fitText(label, isBold || isSection, F_TINY, TW - 90), M + (isSection ? 2 : 6), cy + 2, { size: F_TINY, bold: isBold || isSection });
+    fc.rect(M + TW - 80, cy, 80, ROW_H, { bg });
+    if (value) fc.text(fmtMoneyInt(value), M + TW - 2, cy + 2, { size: isSection ? F_SMALL : F_TINY, bold: isSection, align: 'right' });
+    cy -= ROW_H;
+  }
+
+  const totalKP   = sumF('totalKeyPersons');
+  const totalOP   = sumF('totalOtherPersonnel');
+  const totalComp = sumF('totalCompensation');
+  const totalEquip = sumF('totalEquipment');
+  const totalDomTravel = sumF('domesticTravel');
+  const totalForTravel = sumF('foreignTravel');
+  const totalTravel    = sumF('totalTravel');
+  const totalMats   = sumF('materialsSupplies');
+  const totalPub    = sumF('publicationCosts');
+  const totalConsult = sumF('consultantServices');
+  const totalADP    = sumF('adpComputer');
+  const totalSub    = sumF('subawardCosts');
+  const totalEquipR = sumF('equipRental');
+  const totalAlter  = sumF('alterations');
+  const totalOtherDirect = sumF('totalOtherDirect');
+  const totalDirect = sumF('directCosts');
+  const totalIndirect = sumF('totalIndirect');
+  const totalCosts  = sumF('totalCosts');
+
+  // Build cumulative "other" line items
+  const allOtherItems = {};
+  for (const yr of allYears) {
+    for (const od of yr.otherDirectItems) {
+      if (!allOtherItems[od.line]) allOtherItems[od.line] = { desc: od.desc, total: 0 };
+      allOtherItems[od.line].total += parseFloat(od.cost || 0);
+    }
+  }
+
+  cumRow('Section A, Senior/Key Person', totalKP, false, true);
+  cumRow('Section B, Other Personnel', totalOP, false, true);
+  cumRow('Total Number Other Personnel', allYears.reduce((s,yr) => s + yr.otherPersonnel.reduce((ss,op) => ss + parseInt(op.num||0,10), 0), 0));
+  cumRow('Total Salary, Wages and Fringe Benefits (A+B)', totalComp, true);
+  cumRow('Section C, Equipment', totalEquip, false, true);
+  cumRow('Section D, Travel', null, false, true);
+  cumRow('1.  Domestic', totalDomTravel);
+  cumRow('2.  Foreign', totalForTravel);
+  cumRow('Section E, Participant/Trainee Support Costs', null, false, true);
+  cumRow('1.  Tuition/Fees/Health Insurance', sumF('tuitionFees'));
+  cumRow('2.  Stipends', sumF('stipends'));
+  cumRow('3.  Travel', 0);
+  cumRow('4.  Subsistence', 0);
+  cumRow('5.  Other', 0);
+  cumRow('6.  Number of Participants/Trainees', 0);
+  cumRow('Section F, Other Direct Costs', null, false, true);
+  cumRow('1.  Materials and Supplies', totalMats);
+  cumRow('2.  Publication Costs', totalPub);
+  cumRow('3.  Consultant Services', totalConsult);
+  cumRow('4.  ADP/Computer Services', totalADP);
+  cumRow('5.  Subawards/Consortium/Contractual Costs', totalSub);
+  cumRow('6.  Equipment or Facility Rental/User Fees', totalEquipR);
+  cumRow('7.  Alterations and Renovations', totalAlter);
+
+  for (const lineNum of Object.keys(allOtherItems).sort((a,b)=>a-b)) {
+    const od = allOtherItems[lineNum];
+    cumRow(`${parseInt(lineNum)-7}.  ${od.desc}`, od.total > 0 ? od.total : null);
+  }
+  // Fill remaining lines up to 17
+  const usedLines = Object.keys(allOtherItems).length;
+  for (let i = usedLines + 1; i <= 10; i++) {
+    cumRow(`${i}.  `, null);
+  }
+
+  cumRow('Section G, Direct Costs (A thru F)', totalDirect, false, true);
+  cumRow('Section H, Indirect Costs', totalIndirect, false, true);
+  cumRow('Section I, Total Direct and Indirect Costs (G + H)', totalCosts, true, true);
+  cumRow('Section J, Fee', null, false, true);
+  cumRow('Section K, Total Costs and Fee (I + J)', totalCosts, true, true);
+}
+
+// ── Main budget renderer (entry point) ────────────────────────────────────
+
+async function renderBudget(xmlStr, sectionNum = 8, pageStart = 61) {
+  const formTag = sectionNum === 8 ? 'RR_Budget_3_0' : 'RR_SubawardBudget30_3_0';
+  const data = extractBudgetData(xmlStr, formTag);
+  const { doc, fc } = await newFormDoc();
+
+  if (!data || data.years.length === 0) {
+    fc.omgHeader('4040-0001', '12/31/2022');
+    fc.drawSectionLabel(M, PH - M - 16, TW, 14,
+      sectionNum === 8 ? 'R&R Budget' : 'R&R Subaward Budget');
+    fc.pageFooter(pageStart);
+    return { doc, numYears: 0, numPages: 1, years: [], header: {}, summary: {} };
+  }
+
+  const { header, years, summary } = data;
+  const orgName    = header['OrganizationName'] || '';
+  const uei        = header['SAMUEI'] || '';
+  const budgetType = header['BudgetType'] || '';
+  const isSubaward = sectionNum !== 8;
+
+  // First period uses the already-created page (fc); subsequent periods get new pages
+  for (let i = 0; i < years.length; i++) {
+    const fcPage = i === 0 ? fc : addPageToSync(doc, fc);
+    // Add a second page for sections F-L (renderBudgetPeriodPages does this internally)
+    renderBudgetPeriodPages(doc, fcPage, years[i], i + 1, orgName, uei, budgetType, isSubaward);
+  }
+
+  // Cumulative page
+  const fcCum = addPageToSync(doc, fc);
+  const cumLabel = isSubaward
+    ? 'RESEARCH & RELATED BUDGET (Subaward) - Cumulative Budget'
+    : 'RESEARCH & RELATED BUDGET - Cumulative Budget';
+  renderBudgetCumulativeFull(fcCum, years, cumLabel);
+
+  return { doc, numYears: years.length, numPages: years.length * 2 + 1, years, header, summary };
+}
+
+/** Legacy signature kept for compatibility — no longer used for cumulative */
+async function renderBudgetCumulative(header, summary, sectionNum, pageNum) {
+  const { doc, fc } = await newFormDoc();
+  fc.omgHeader('4040-0001', '12/31/2022');
+  fc.drawSectionLabel(M, PH - M - 16, TW, 14,
+    sectionNum === 8 ? 'R&R Cumulative Budget' : 'R&R Subaward Cumulative Budget');
+  fc.pageFooter(pageNum);
+  return doc;
+}
+
+// ── All other form renderers (unchanged from v5) ───────────────────────────
+
+async function renderSF424(fields, piData = null) {
+  const { doc, fc } = await newFormDoc();
+  fc.omgHeader('4040-0001', '11/30/2025');
+  let cy = PH - M;
+  cy -= 14;
+  fc.text('APPLICATION FOR FEDERAL ASSISTANCE', M, cy, { size: 9, bold: true });
+  cy -= 20;
+  fc.text('SF 424 (R&R)', M, cy, { size: 14, bold: true });
+  const rowH = 30;
+  let rowY = cy - 6 - rowH;
+  fc.drawBox(M, rowY, TW * 0.5, rowH, '1. TYPE OF SUBMISSION*');
+  const subType = g(fields, 'SubmissionTypeCode');
+  let xBase = M + 8;
+  for (const [label, val] of [['Pre-application', 'Pre-application'], ['Application', 'Application'], ['Changed/Corrected', 'Changed']]) {
+    fc.drawRadio(xBase, rowY + 10, subType === val);
+    fc.text(label, xBase + 7, rowY + 7, { size: F_SMALL });
+    xBase += 90;
+  }
+  fc.drawBox(M + TW * 0.5, rowY, TW * 0.28, rowH, '3. DATE RECEIVED BY STATE');
+  fc.drawBox(M + TW * 0.78, rowY, TW * 0.22, rowH, 'State Application Identifier');
+  rowY -= rowH;
+  fc.drawBox(M, rowY, TW * 0.25, rowH, '2. DATE SUBMITTED', g(fields, 'SubmittedDate'));
+  fc.drawBox(M + TW * 0.25, rowY, TW * 0.25, rowH, 'Application Identifier');
+  fc.drawBox(M + TW * 0.5, rowY, TW * 0.5, rowH, '4.a. Federal Identifier  b. Agency Routing Number  c. Previous Grants.gov Tracking Number');
+  rowY -= rowH;
+  fc.drawSectionLabel(M, rowY, TW, 14, '5. APPLICANT INFORMATION');
+  const uei = g(fields, 'SAMUEI', 'UEI');
+  fc.text(`UEI*: ${uei}`, M + TW - 2, rowY + 3, { size: F_SMALL, bold: true, align: 'right' });
+  rowY -= 14;
+  const fields5 = [
+    ['Legal Name*:', g(fields, 'OrganizationName')], ['Department:', g(fields, 'Department')],
+    ['Division:', ''], ['Street1*:', g(fields, 'Street1')], ['Street2:', ''],
+    ['City*:', g(fields, 'City')], ['County:', ''], ['State*:', g(fields, 'State')],
+    ['Province:', ''], ['Country*:', g(fields, 'Country')], ['ZIP / Postal Code*:', g(fields, 'ZipPostalCode')],
+  ];
+  for (const [label, val] of fields5) {
+    fc.labelValueRow(label, val, M + 4, rowY, { valueX: M + 110 });
+    rowY -= 11;
+  }
+  rowY -= 4;
+  fc.text('Person to be contacted on matters involving this application', M + 4, rowY, { size: F_SMALL, color: COL_LABEL });
+  rowY -= 11;
+  const fn = g(fields, 'FirstName'), mn = g(fields, 'MiddleName'), ln = g(fields, 'LastName');
+  for (const [lbl, val, off] of [['Prefix:', 'Mr.', 0], ['First Name*:', fn, 48], ['Middle Name:', mn, 148], ['Last Name*:', ln, 240], ['Suffix:', '', 360]]) {
+    fc.text(lbl, M + 4 + off, rowY, { size: F_SMALL, color: COL_LABEL });
+    const lw = fc.textWidth(lbl, false, F_SMALL);
+    fc.text(val, M + 4 + off + lw + 2, rowY, { size: F_SMALL });
+  }
+  rowY -= 11;
+  const contactRows = [
+    ['Position/Title:', g(fields, 'Title')], ['Street1*:', g(fields, 'Street1')], ['Street2:', ''],
+    ['City*:', g(fields, 'City')], ['County:', ''], ['State*:', g(fields, 'State')],
+    ['Province:', ''], ['Country*:', g(fields, 'Country')], ['ZIP / Postal Code*:', g(fields, 'ZipPostalCode')],
+  ];
+  for (const [label, val] of contactRows) {
+    fc.labelValueRow(label, val, M + 4, rowY, { valueX: M + 110 });
+    rowY -= 11;
+  }
+  const phone = g(fields, 'Phone'), fax = g(fields, 'Fax'), email = g(fields, 'Email');
+  rowY = fc.contactLine(phone, fax, email, M + 4, rowY);
+  rowY -= (26 + 6);
+  fc.drawBoxFit(M, rowY, TW * 0.45, 26, '6. EMPLOYER IDENTIFICATION NUMBER (EIN) or (TIN)*', g(fields, 'EmployerID'), { boldValue: true });
+  fc.drawBoxFit(M + TW * 0.45, rowY, TW * 0.55, 26, '7. TYPE OF APPLICANT*', g(fields, 'ApplicantTypeCode'));
+  rowY -= 26;
+  const appType = g(fields, 'ApplicationTypeCode');
+  fc.drawSectionLabel(M, rowY, TW, 14, '8. TYPE OF APPLICATION*');
+  rowY -= 14;
+  const radioRowH = 16; // dedicated band for the radio row, drawn between rowY and rowY-radioRowH
+  rowY -= radioRowH;
+  let xR = M + 8;
+  for (const [label, val] of [['New', 'New'], ['Resubmission', 'Resubmission'], ['Renewal', 'Renewal'], ['Continuation', 'Continuation'], ['Revision', 'Revision']]) {
+    fc.drawRadio(xR, rowY + radioRowH / 2 + 1, appType === val);
+    fc.text(label, xR + 7, rowY + radioRowH / 2 - 2, { size: F_SMALL });
+    xR += 80;
+  }
+  rowY -= 3; // small gap before field 9/10
+  rowY -= 20; // reserve box 9/10's height
+  fc.drawBoxFit(M, rowY, TW * 0.4, 20, '9. NAME OF FEDERAL AGENCY*', g(fields, 'FederalAgencyName'));
+  fc.drawBox(M + TW * 0.4, rowY, TW * 0.6, 20, '10. CATALOG OF FEDERAL DOMESTIC ASSISTANCE NUMBER   TITLE:');
+  const title = g(fields, 'ProjectTitle');
+  rowY -= 14; // reserve section-11 bar height
+  fc.drawSectionLabel(M, rowY, TW, 14, "11. DESCRIPTIVE TITLE OF APPLICANT'S PROJECT*");
+  rowY -= 9; // top padding so the title's first line clears the section bar above
+  rowY = fc.wrapText(title, M + 4, rowY, TW - 8, F_SMALL, 11);
+  rowY -= 3; // bottom padding so the title's last line clears the box below
+  rowY -= 30; // reserve box 12/13's height
+  const start = g(fields, 'ProposedStartDate'), end = g(fields, 'ProposedEndDate'), dist = g(fields, 'ApplicantCongressionalDistrict');
+  fc.drawBoxFit(M, rowY, TW * 0.5, 30, '12. PROPOSED PROJECT', `Start: ${start}   End: ${end}`);
+  fc.drawBoxFit(M + TW * 0.5, rowY, TW * 0.5, 30, '13. CONGRESSIONAL DISTRICTS OF APPLICANT', dist);
+  fc.line(M, 39.6, M + TW, 39.6);
+  fc.pageFooter(1);
+
+  const fc2 = await addPageTo(doc);
+  cy = PH - M;
+  const piLast = g(fields, 'LastName'), piFirst = g(fields, 'FirstName');
+  fc2.contactHeader(`${piLast}, MD, PHD, ${piFirst}`.toUpperCase());
+  fc2.omgHeader('4040-0001', '11/30/2025');
+  cy -= 10;
+  fc2.text('SF 424 (R&R)', M, cy, { size: 16, bold: true });
+  fc2.text('APPLICATION FOR FEDERAL ASSISTANCE', M + 140, cy, { size: 9 });
+  fc2.text('Page 2', M + TW, cy, { size: 16, bold: true, align: 'right' });
+  cy -= 18;
+  fc2.drawSectionLabel(M, cy, TW, 14, '14. PROJECT DIRECTOR/PRINCIPAL INVESTIGATOR CONTACT INFORMATION');
+  cy -= 14;
+
+  // Use PI data from Key Persons section if available; fall back to SF424 contact fields
+  const pi14 = piData || {};
+  const pi14First  = pi14.first  || fn;
+  const pi14Middle = pi14.middle || mn;
+  const pi14Last   = pi14.last   || ln;
+  const pi14Prefix = pi14.prefix || '';
+  const pi14Suffix = pi14.suffix || '';
+  const pi14Title  = pi14.title  || g(fields, 'Title');
+  const pi14Org    = pi14.org    || g(fields, 'OrganizationName');
+  const pi14Dept   = pi14.dept   || g(fields, 'Department');
+  const pi14Div    = pi14.division || '';
+  const pi14St1    = pi14.street1 || g(fields, 'Street1');
+  const pi14St2    = pi14.street2 || '';
+  const pi14City   = pi14.city   || g(fields, 'City');
+  const pi14County = pi14.county || '';
+  const pi14State  = pi14.state  || g(fields, 'State');
+  const pi14Prov   = pi14.province || '';
+  const pi14Ctry   = pi14.country || g(fields, 'Country');
+  const pi14Zip    = pi14.zip    || g(fields, 'ZipPostalCode');
+  const pi14Phone  = pi14.phone  || phone;
+  const pi14Fax    = pi14.fax    || fax;
+  const pi14Email  = pi14.email  || email;
+
+  for (const [lbl, val, off] of [
+    ['Prefix:', pi14Prefix, 0], ['First Name*:', pi14First, 45],
+    ['Middle Name:', pi14Middle, 145], ['Last Name*:', pi14Last, 245], ['Suffix:', pi14Suffix, 345]
+  ]) {
+    fc2.text(lbl, M + 4 + off, cy, { size: F_SMALL, color: COL_LABEL });
+    const lw = fc2.textWidth(lbl, false, F_SMALL);
+    fc2.text(val, M + 4 + off + lw + 2, cy, { size: F_SMALL });
+  }
+  cy -= 11;
+  const rows14 = [
+    ['Position/Title:', pi14Title], ['Organization Name*:', pi14Org],
+    ['Department:', pi14Dept], ['Division:', pi14Div], ['Street1*:', pi14St1],
+    ['Street2:', pi14St2], ['City*:', pi14City], ['County:', pi14County], ['State*:', pi14State],
+    ['Province:', pi14Prov], ['Country*:', pi14Ctry], ['ZIP / Postal Code*:', pi14Zip],
+  ];
+  for (const [label, val] of rows14) {
+    fc2.labelValueRow(label, val, M + 4, cy, { valueX: M + 120 });
+    cy -= 11;
+  }
+  cy = fc2.contactLine(pi14Phone, pi14Fax, pi14Email, M + 4, cy);
+  cy -= 9;
+  fc2.drawSectionLabel(M, cy, TW * 0.4, 14, '15. ESTIMATED PROJECT FUNDING');
+  fc2.drawSectionLabel(M + TW * 0.4, cy, TW * 0.6, 14, '16. IS APPLICATION SUBJECT TO REVIEW BY STATE EXECUTIVE ORDER 12372 PROCESS?*');
+  cy -= 14;
+  const total = g(fields, 'TotalEstimatedAmount', 'TotalfedNonfedrequested');
+  const nonfed = g(fields, 'TotalNonfedrequested');
+  const totalFn = g(fields, 'TotalfedNonfedrequested');
+  const progInc = g(fields, 'EstimatedProgramIncome');
+  for (const [label, val] of [
+    ['a. Total Federal Funds Requested*', total ? fmtMoney(total) : ''],
+    ['b. Total Non-Federal Funds*', fmtMoney(nonfed || 0)],
+    ['c. Total Federal & Non-Federal Funds*', fmtMoney(totalFn || total || 0)],
+    ['d. Estimated Program Income*', fmtMoney(progInc || 0)],
+  ]) {
+    fc2.text(label, M + 4, cy, { size: F_SMALL, color: COL_LABEL });
+    fc2.text(val, M + TW * 0.38, cy, { size: F_SMALL, align: 'right' });
+    cy -= 11;
+  }
+  cy -= 8;
+  const certText = '17. By signing this application, I certify (1) to the statements contained in the list of certifications* and (2) that the statements herein are true, complete and accurate to the best of my knowledge.';
+  cy = fc2.wrapText(certText, M + 4, cy, TW - 8, 7);
+  const trust = g(fields, 'TrustAgree');
+  fc2.drawRadio(M + 16, cy + 5, trust.startsWith('Y'));
+  fc2.text('I agree*', M + 24, cy + 2, { size: F_SMALL, bold: true });
+  cy -= 18;
+  fc2.drawBox(M, cy, TW, 14, '18. SFLLL or OTHER EXPLANATORY DOCUMENTATION   File Name:');
+  cy -= 14;
+  fc2.drawSectionLabel(M, cy, TW, 14, '19. AUTHORIZED REPRESENTATIVE');
+  cy -= 14;
+  for (const [lbl, val, off] of [['Prefix:', 'Mr.', 0], ['First Name*:', fn, 48], ['Middle Name:', mn, 148], ['Last Name*:', ln, 240], ['Suffix:', '', 360]]) {
+    fc2.text(lbl, M + 4 + off, cy, { size: F_SMALL, color: COL_LABEL });
+    const lw = fc2.textWidth(lbl, false, F_SMALL);
+    fc2.text(val, M + 4 + off + lw + 2, cy, { size: F_SMALL });
+  }
+  cy -= 11;
+  const aorRows = [
+    ['Position/Title:', g(fields, 'Title')], ['Organization Name*:', g(fields, 'OrganizationName')],
+    ['Department:', 'Research Management'], ['Division:', ''], ['Street1*:', g(fields, 'Street1')],
+    ['Street2:', ''], ['City*:', g(fields, 'City')], ['County:', ''], ['State*:', g(fields, 'State')],
+    ['Province:', ''], ['Country*:', g(fields, 'Country')], ['ZIP / Postal Code*:', g(fields, 'ZipPostalCode')],
+  ];
+  for (const [label, val] of aorRows) {
+    fc2.labelValueRow(label, val, M + 4, cy, { valueX: M + 120 });
+    cy -= 11;
+  }
+  cy = fc2.contactLine(phone, fax, email, M + 4, cy);
+  cy -= 5;
+  fc2.text('Signature of Authorized Representative*', M + TW * 0.3, cy, { size: F_SMALL, bold: true, align: 'center' });
+  fc2.text('Date Signed*', M + TW * 0.75, cy, { size: F_SMALL, bold: true, align: 'center' });
+  cy -= 12;
+  const sigDate = g(fields, 'AOR_SignedDate', 'SubmittedDate');
+  fc2.text('Completed on submission to Grants.gov', M + TW * 0.3, cy, { size: F_SMALL, align: 'center' });
+  fc2.text(sigDate, M + TW * 0.75, cy, { size: F_SMALL, align: 'center' });
+  cy -= 4;
+  fc2.line(M + 4, cy, M + TW * 0.55, cy, { color: COL_VALUE, width: 0.5 });
+  fc2.line(M + TW * 0.6, cy, M + TW, cy, { color: COL_VALUE, width: 0.5 });
+  cy -= 16;
+  fc2.drawBox(M, cy, TW * 0.5, 14, '20. PRE-APPLICATION   File Name:');
+  fc2.drawBox(M + TW * 0.5, cy, TW * 0.5, 14, '21. COVER LETTER ATTACHMENT   File Name:');
+  fc2.line(M, 39.6, M + TW, 39.6);
+  fc2.pageFooter(2);
+  return doc;
+}
+
+async function renderTOC(sectionsInfo) {
+  const { doc, fc } = await newFormDoc();
+  fc.text('424 R&R and PHS-398 Specific', PW / 2, PH - M - 10, { size: 12, bold: true, align: 'center' });
+  fc.text('Table Of Contents', PW / 2, PH - M - 26, { size: 12, bold: true, align: 'center' });
+  let y = PH - M - 50;
+  const dotW = fc.textWidth('.', false, F_NORMAL);
+  for (const [entry, pageNum] of sectionsInfo) {
+    fc.text(entry, M + 10, y, { size: F_NORMAL });
+    const entryW = fc.textWidth(entry, false, F_NORMAL);
+    const dotsW = TW - entryW - 20;
+    const dotStr = '.'.repeat(Math.max(0, Math.floor(dotsW / dotW)));
+    fc.text(dotStr, M + 10 + entryW + 4, y, { size: F_NORMAL });
+    fc.text(String(pageNum), M + TW, y, { size: F_NORMAL, align: 'right' });
+    y -= 14;
+  }
+  fc.pageFooter(3);
+  return doc;
+}
+
+async function renderPerformanceSites(fields, xmlStr) {
+  // Parse all performance sites from XFA XML
+  function parseSites(xml) {
+    if (!xml) return { primary: null, others: [] };
+    const parser = new DOMParser();
+    const xdoc = parser.parseFromString(xml, 'application/xml');
+
+    function gt(el, tag) {
+      if (!el) return '';
+      const c = childByLocalName(el, tag);
+      return c ? sanitize(c.textContent || '') : '';
+    }
+
+    function extractSite(el) {
+      if (!el) return null;
+      const addrEl = childByLocalName(el, 'Address') || el;
+      return {
+        org:        gt(el, 'OrganizationName'),
+        uei:        gt(el, 'SAMUEI') || gt(el, 'UEI'),
+        street1:    gt(addrEl, 'Street1'),
+        street2:    gt(addrEl, 'Street2'),
+        city:       gt(addrEl, 'City'),
+        county:     gt(addrEl, 'County'),
+        state:      gt(addrEl, 'State'),
+        province:   gt(addrEl, 'Province'),
+        country:    gt(addrEl, 'Country'),
+        zip:        gt(addrEl, 'ZipPostalCode'),
+        district:   gt(el, 'CongressionalDistrictProgramProject'),
+      };
+    }
+
+    let node = xdoc.documentElement;
+    for (const step of ['data','GrantApplicationWrapper','GrantApplication','Forms','PerformanceSite_4_0']) {
+      if (!node) break;
+      node = childByLocalName(node, step);
+    }
+    if (!node) return { primary: null, others: [] };
+
+    const primary = extractSite(childByLocalName(node, 'PrimarySite'));
+    const others  = childrenByLocalName(node, 'OtherSite').map(extractSite).filter(Boolean);
+    return { primary, others };
+  }
+
+  const { primary, others } = parseSites(xmlStr);
+  const { doc, fc: firstFc } = await newFormDoc();
+  let curFc = firstFc;
+  let pageNum = 1;
+
+  function newPage() {
+    pageNum++;
+    curFc = addPageToSync(doc, firstFc);
+    curFc.omgHeader('4040-0010', '12/31/2026');
+    return PH - M - 16;
+  }
+
+  const FH = 11;  // field row height
+  const LW = 118; // label column width
+
+  function drawSiteBlock(site, label, cy) {
+    if (!site) return cy;
+
+    // Section header bar
+    curFc.rect(M, cy, TW, 12, { bg: COL_LIGHT_BLUE });
+    curFc.text(label, M + 4, cy + 3, { size: F_SMALL, bold: true });
+    cy -= 12;
+
+    // Individual checkbox
+    curFc.rect(M + 2, cy - 2, 8, 8, {});
+    curFc.text('I am submitting as an individual, not on behalf of a company, state, local or tribal government, academia, or other type of organization.',
+      M + 13, cy, { size: 5.5, color: COL_LABEL });
+    cy -= FH;
+
+    // Org Name
+    curFc.text('Organization Name:', M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    curFc.rect(M + LW, cy - 3, TW - LW, FH, {});
+    if (site.org) curFc.text(curFc.fitText(site.org, false, F_SMALL, TW - LW - 6), M + LW + 3, cy, { size: F_SMALL });
+    cy -= FH;
+
+    // UEI
+    curFc.text('UEI:', M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    curFc.rect(M + 28, cy - 3, 100, FH, {});
+    if (site.uei) curFc.text(site.uei, M + 31, cy, { size: F_SMALL });
+    cy -= FH;
+
+    // Street1
+    curFc.text('* Street1:', M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    curFc.rect(M + LW, cy - 3, TW - LW, FH, {});
+    if (site.street1) curFc.text(curFc.fitText(site.street1, false, F_SMALL, TW - LW - 6), M + LW + 3, cy, { size: F_SMALL });
+    cy -= FH;
+
+    // Street2
+    curFc.text('Street2:', M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    curFc.rect(M + LW, cy - 3, TW - LW, FH, {});
+    if (site.street2) curFc.text(curFc.fitText(site.street2, false, F_SMALL, TW - LW - 6), M + LW + 3, cy, { size: F_SMALL });
+    cy -= FH;
+
+    // City | County
+    const cityLblW = curFc.textWidth('* City:', false, F_TINY) + 4;
+    curFc.text('* City:', M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    curFc.rect(M + cityLblW, cy - 3, 160, FH, {});
+    if (site.city) curFc.text(curFc.fitText(site.city, false, F_SMALL, 156), M + cityLblW + 3, cy, { size: F_SMALL });
+    const countyX = M + cityLblW + 164;
+    curFc.text('County:', countyX, cy, { size: F_TINY, color: COL_LABEL });
+    const countyVX = countyX + curFc.textWidth('County:', false, F_TINY) + 3;
+    curFc.rect(countyVX, cy - 3, PW - M - countyVX - 2, FH, {});
+    if (site.county) curFc.text(curFc.fitText(site.county, false, F_SMALL, PW - M - countyVX - 6), countyVX + 3, cy, { size: F_SMALL });
+    cy -= FH;
+
+    // State | Province
+    curFc.text('* State:', M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    curFc.rect(M + 40, cy - 3, 180, FH, {});
+    if (site.state) curFc.text(curFc.fitText(site.state, false, F_SMALL, 176), M + 43, cy, { size: F_SMALL });
+    const provX = M + 226;
+    curFc.text('Province:', provX, cy, { size: F_TINY, color: COL_LABEL });
+    const provVX = provX + curFc.textWidth('Province:', false, F_TINY) + 3;
+    curFc.rect(provVX, cy - 3, PW - M - provVX - 2, FH, {});
+    if (site.province) curFc.text(site.province, provVX + 3, cy, { size: F_SMALL });
+    cy -= FH;
+
+    // Country | ZIP
+    curFc.text('* Country:', M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    curFc.rect(M + 50, cy - 3, 170, FH, {});
+    if (site.country) curFc.text(curFc.fitText(site.country, false, F_SMALL, 166), M + 53, cy, { size: F_SMALL });
+    const zipX = M + 226;
+    curFc.text('* ZIP / Postal Code:', zipX, cy, { size: F_TINY, color: COL_LABEL });
+    const zipVX = zipX + curFc.textWidth('* ZIP / Postal Code:', false, F_TINY) + 3;
+    curFc.rect(zipVX, cy - 3, PW - M - zipVX - 2, FH, {});
+    if (site.zip) curFc.text(site.zip, zipVX + 3, cy, { size: F_SMALL });
+    cy -= FH;
+
+    // Congressional District
+    curFc.text('* Project/Performance Site Congressional District:', M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    const cdLW = curFc.textWidth('* Project/Performance Site Congressional District:', false, F_TINY) + 6;
+    curFc.rect(M + cdLW, cy - 3, TW - cdLW, FH, {});
+    if (site.district) curFc.text(site.district, M + cdLW + 3, cy, { size: F_SMALL });
+    cy -= FH + 4;
+
+    return cy;
+  }
+
+  // Page header
+  firstFc.omgHeader('4040-0010', '12/31/2026');
+  let cy = PH - M - 10;
+  firstFc.text('Project/Performance Site Location(s)', PW / 2, cy, { size: 11, bold: true, align: 'center' });
+  cy -= 16;
+
+  // Primary site
+  if (primary) {
+    cy = drawSiteBlock(primary, 'Project/Performance Site Primary Location', cy);
+  }
+
+  // Other sites
+  others.forEach((site, idx) => {
+    if (cy - 130 < 54) { cy = newPage(); }
+    cy = drawSiteBlock(site, `Project/Performance Site Location ${idx + 1}`, cy);
+  });
+
+  // Additional Locations attachment row
+  if (cy - 20 > 54) {
+    curFc.text('Additional Location(s):', M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    curFc.rect(M + 110, cy - 3, TW - 112, FH, {});
+    cy -= FH + 4;
+  }
+
+  curFc.pageFooter(pageNum);
+  return doc;
+}
+
+async function renderOtherProjectInfo(fields, xmlStr) {
+  // Parse full Other Project Info from XFA XML
+  function parseOPI(xml) {
+    if (!xml) return null;
+    const parser = new DOMParser();
+    const xdoc = parser.parseFromString(xml, 'application/xml');
+
+    function gt(el, tag) {
+      if (!el) return '';
+      const c = childByLocalName(el, tag);
+      return c ? sanitize(c.textContent || '') : '';
+    }
+    function isYes(val) { return val && val.toUpperCase().startsWith('Y'); }
+    function isNo(val)  { return val && val.toUpperCase().startsWith('N'); }
+
+    let node = xdoc.documentElement;
+    for (const step of ['data','GrantApplicationWrapper','GrantApplication','Forms','RR_OtherProjectInfo_1_4']) {
+      if (!node) break;
+      node = childByLocalName(node, step);
+    }
+    if (!node) return null;
+
+    const hsSupp  = childByLocalName(node, 'HumanSubjectsSupplement');
+    const vaSupp  = childByLocalName(node, 'VertebrateAnimalsSupplement');
+    const envImp  = childByLocalName(node, 'EnvironmentalImpact');
+    const intlAct = childByLocalName(node, 'InternationalActivities');
+
+    const humanInd = gt(node, 'HumanSubjectsIndicator');
+    const vetInd   = gt(node, 'VertebrateAnimalsIndicator');
+
+    return {
+      humanInd,
+      isHuman: isYes(humanInd),
+      exemptFedReg:    hsSupp ? gt(hsSupp, 'ExemptFedReg') : '',
+      exemptNums:      hsSupp ? gt(hsSupp, 'ExemptionNumbers') : '',
+      irbReview:       hsSupp ? gt(hsSupp, 'HumanSubjectIRBReviewIndicator') : '',
+      irbDate:         hsSupp ? gt(hsSupp, 'HumanSubjectIRBReviewDate') : '',
+      assuranceNum:    hsSupp ? gt(hsSupp, 'HumanSubjectAssuranceNumber') : '',
+
+      vetInd,
+      isVet: isYes(vetInd),
+      iacucReview:     vaSupp ? gt(vaSupp, 'VertebrateAnimalsIACUCReviewIndicator') : '',
+      iacucDate:       vaSupp ? gt(vaSupp, 'VertebrateAnimalsIACUCApprovalDateReviewDate') : '',
+      animalAssurance: vaSupp ? gt(vaSupp, 'AssuranceNumber') : '',
+
+      propInfo:        gt(node, 'ProprietaryInformationIndicator'),
+      envImpact:       envImp ? gt(envImp, 'EnvironmentalImpactIndicator') : '',
+      envExplain:      envImp ? gt(envImp, 'EnvironmentalImpactExplanation') : '',
+      envExemption:    envImp ? gt(envImp, 'EnvironmentalExemption') : '',
+      historicDesig:   gt(node, 'HistoricDesignation'),
+      historicExplain: gt(node, 'HistoricDesignationExplanation'),
+      intlActivities:  intlAct ? gt(intlAct, 'InternationalActivitiesIndicator') : '',
+      intlCountries:   intlAct ? gt(intlAct, 'ActivitiesPartnershipsCountries') : '',
+      intlExplain:     intlAct ? gt(intlAct, 'InternationalActivitiesExplanation') : '',
+
+      abstractFile:    gt(childByLocalName(childByLocalName(node,'AbstractAttachments'),'AbstractAttachment'), 'FileName'),
+      narrativeFile:   gt(childByLocalName(childByLocalName(node,'ProjectNarrativeAttachments'),'ProjectNarrativeAttachment'), 'FileName'),
+      bibFile:         gt(childByLocalName(childByLocalName(node,'BibliographyAttachments'),'BibliographyAttachment'), 'FileName'),
+      facilitiesFile:  gt(childByLocalName(childByLocalName(node,'FacilitiesAttachments'),'FacilitiesAttachment'), 'FileName'),
+      equipmentFile:   gt(childByLocalName(childByLocalName(node,'EquipmentAttachments'),'EquipmentAttachment'), 'FileName'),
+    };
+  }
+
+  const d = parseOPI(xmlStr) || {};
+  function isYes(v) { return v && v.toUpperCase().startsWith('Y'); }
+  function isNo(v)  { return !v || v.toUpperCase().startsWith('N'); }
+
+  const { doc, fc } = await newFormDoc();
+  fc.omgHeader('4040-0001', '11/30/2025');
+
+  const FH   = 12;  // base field row height
+  const LH   = 9;   // wrapped-line height (tighter than FH for multi-line questions)
+  const IND  = 14;  // indent for sub-questions (1.a / 2.a level)
+  const IND2 = 26;  // indent for sub-sub-questions
+  const CB   = 8;   // checkbox size
+  const YN_W = 60;  // width reserved for the Yes/No control on the right
+
+  // Fixed column where every Yes/No control starts, regardless of indent —
+  // this is what makes every checkbox in the section line up vertically.
+  const YN_X = PW - M - YN_W;
+
+  let cy = PH - M - 10;
+
+  // Title
+  fc.text('RESEARCH & RELATED Other Project Information', PW / 2, cy, { size: 10, bold: true, align: 'center' });
+  cy -= 16;
+
+  // Helper: draw Yes/No checkbox pair at the fixed YN_X column, vertically
+  // centered on the given text baseline.
+  function drawYesNo(cy, yesChecked, noChecked) {
+    const x = YN_X;
+    fc.rect(x, cy - CB + 2, CB, CB, {});
+    if (yesChecked) fc.text('x', x + 1.5, cy - CB + 4, { size: 7, bold: true });
+    fc.text('Yes', x + CB + 3, cy, { size: F_SMALL });
+    const noX = x + CB + 24;
+    fc.rect(noX, cy - CB + 2, CB, CB, {});
+    if (noChecked) fc.text('x', noX + 1.5, cy - CB + 4, { size: 7, bold: true });
+    fc.text('No', noX + CB + 3, cy, { size: F_SMALL });
+  }
+
+  // Helper: light shaded background band spanning the full text width,
+  // used to visually group a question with its Yes/No answer.
+  function shadeBand(cy, height, indent = 0) {
+    fc.rect(M + indent, cy - height + 4, TW - indent, height, { bg: PDFLib.rgb(0.973, 0.977, 0.984), border: false });
+  }
+
+  // Helper: a question that wraps onto multiple lines if needed, with its
+  // Yes/No answer aligned to the fixed column on the FIRST line of text.
+  // Returns the new cy after the full (possibly multi-line) row.
+  function drawQYN(num, question, yesChecked, noChecked, cy, indent = 0, shaded = true) {
+    const qx = M + indent + 2;
+    const numW = num ? fc.textWidth(num, true, F_SMALL) + 5 : 0;
+    const maxQW = TW - indent - 2 - numW - YN_W - 8; // leave a gap before the YN column
+    const lines = fc.wrapWords(question, false, F_SMALL, maxQW);
+    const rowH = Math.max(FH, LH * lines.length + 5);
+
+    if (shaded) shadeBand(cy, rowH, indent);
+
+    if (num) fc.text(num, qx, cy, { size: F_SMALL, bold: true });
+    lines.forEach((line, i) => {
+      fc.text(line, qx + numW, cy - i * LH, { size: F_SMALL });
+    });
+    drawYesNo(cy, yesChecked, noChecked);
+    return cy - rowH;
+  }
+
+  // Helper: draw a text input row — label above/left, full-width box below,
+  // so long labels never collide with the entered value.
+  function drawInputBox(label, value, cy, indent = 0) {
+    const lx = M + indent;
+    fc.text(label, lx + 2, cy, { size: F_TINY, color: COL_LABEL });
+    cy -= 9;
+    const bw = TW - indent - 2;
+    fc.rect(lx + 2, cy - 3, bw, FH - 1, {});
+    if (value) fc.text(fc.fitText(value, false, F_SMALL, bw - 6), lx + 5, cy, { size: F_SMALL });
+    return cy - FH;
+  }
+
+  // Helper: sub-question label row (e.g. "1.a.  If YES to Human Subjects")
+  function drawSubHeader(num, label, cy, indent) {
+    fc.text(num, M + indent + 2, cy, { size: F_SMALL, bold: true, color: COL_LABEL });
+    const numW = fc.textWidth(num, true, F_SMALL) + 6;
+    fc.text(label, M + indent + 2 + numW, cy, { size: F_SMALL, color: COL_LABEL });
+    return cy - FH;
+  }
+
+  // ── Q1: Human Subjects ──────────────────────────────────────────────────
+  const isHuman = isYes(d.humanInd);
+  cy = drawQYN('1.', 'Are Human Subjects Involved?', isHuman, isNo(d.humanInd), cy);
+  cy -= 2;
+
+  cy = drawSubHeader('1.a.', 'If YES to Human Subjects', cy, IND);
+
+  const isExempt = isYes(d.exemptFedReg);
+  cy = drawQYN('', 'Is the Project Exempt from Federal regulations?', isExempt, !isExempt && isHuman, cy, IND2);
+
+  // Exemption numbers checkboxes — own row, shaded to match its question
+  {
+    const rowH = FH;
+    shadeBand(cy, rowH, IND2);
+    fc.text('If yes, check appropriate exemption number.', M + IND2 + 2, cy, { size: F_SMALL });
+    let ex = M + IND2 + 230;
+    const maxEx = PW - M - 2;
+    if (ex + 16 * 8 > maxEx) ex = maxEx - 16 * 8; // keep the 8 boxes from running off the page
+    for (let i = 1; i <= 8; i++) {
+      fc.rect(ex, cy - CB + 2, CB, CB, {});
+      const checked = d.exemptNums && d.exemptNums.includes(String(i));
+      if (checked) fc.text('x', ex + 1.5, cy - CB + 4, { size: 7, bold: true });
+      fc.text(String(i), ex + CB + 2, cy, { size: F_TINY });
+      ex += 16;
+    }
+    cy -= rowH;
+  }
+
+  const isIRBPending = isYes(d.irbReview);
+  cy = drawQYN('', 'If no, is the IRB review Pending?', isIRBPending, !isIRBPending, cy, IND2);
+
+  cy = drawInputBox('IRB Approval Date:', fmtDate(d.irbDate), cy, IND2);
+  cy = drawInputBox('Human Subject Assurance Number:', d.assuranceNum, cy, IND2);
+  cy -= 4;
+
+  // ── Q2: Vertebrate Animals ──────────────────────────────────────────────
+  const isVet = isYes(d.vetInd);
+  cy = drawQYN('2.', 'Are Vertebrate Animals Used?', isVet, isNo(d.vetInd), cy);
+  cy -= 2;
+
+  cy = drawSubHeader('2.a.', 'If YES to Vertebrate Animals', cy, IND);
+
+  const isIACUCPending = isYes(d.iacucReview);
+  cy = drawQYN('', 'Is the IACUC review Pending?', isIACUCPending, !isIACUCPending && isVet, cy, IND2);
+
+  cy = drawInputBox('IACUC Approval Date:', fmtDate(d.iacucDate), cy, IND2);
+  cy = drawInputBox('Animal Welfare Assurance Number:', d.animalAssurance, cy, IND2);
+  cy -= 4;
+
+  // ── Q3: Proprietary Info ────────────────────────────────────────────────
+  cy = drawQYN('3.', 'Is proprietary/privileged information included in the application?',
+    isYes(d.propInfo), isNo(d.propInfo), cy);
+  cy -= 4;
+
+  // ── Q4a: Environmental Impact ───────────────────────────────────────────
+  cy = drawQYN('4.a.', 'Does this Project Have an Actual or Potential Impact - positive or negative - on the environment?',
+    isYes(d.envImpact), isNo(d.envImpact), cy);
+
+  cy = drawInputBox('4.b. If yes, please explain:', d.envExplain, cy);
+  cy -= 2;
+
+  // Q4c: Exemption authorized (long two-line question)
+  cy = drawQYN('4.c.',
+    'If this project has an actual or potential impact on the environment, has an exemption been authorized or an environmental assessment (EA) or environmental impact statement (EIS) been performed?',
+    isYes(d.envExemption), isNo(d.envExemption), cy);
+
+  cy = drawInputBox('4.d. If yes, please explain:', '', cy);
+  cy -= 4;
+
+  // ── Q5: Historic Place ──────────────────────────────────────────────────
+  cy = drawQYN('5.', 'Is the research performance site designated, or eligible to be designated, as a historic place?',
+    isYes(d.historicDesig), isNo(d.historicDesig), cy);
+
+  cy = drawInputBox('5.a. If yes, please explain:', d.historicExplain, cy);
+  cy -= 4;
+
+  // ── Q6: International Activities ────────────────────────────────────────
+  cy = drawQYN('6.', 'Does this project involve activities outside of the United States or partnerships with international collaborators?',
+    isYes(d.intlActivities), isNo(d.intlActivities), cy);
+
+  cy = drawInputBox('6.a. If yes, identify countries:', d.intlCountries, cy);
+  cy = drawInputBox('6.b. Optional Explanation:', d.intlExplain, cy);
+
+  cy -= 6;
+
+  // ── Attachment sections 7-12 ─────────────────────────────────────────────
+  const attachments = [
+    ['7. Project Summary/Abstract',      d.abstractFile],
+    ['8. Project Narrative',             d.narrativeFile],
+    ['9. Bibliography & References Cited', d.bibFile],
+    ['10. Facilities & Other Resources', d.facilitiesFile],
+    ['11. Equipment',                    d.equipmentFile],
+  ];
+
+  for (const [label, fname] of attachments) {
+    fc.text(label, M + 2, cy, { size: F_SMALL, bold: true });
+    cy -= 9;
+    fc.rect(M + 2, cy - 3, TW - 2, FH - 1, {});
+    if (fname) fc.text(fc.fitText(fname, false, F_TINY, TW - 8), M + 5, cy, { size: F_TINY });
+    cy -= FH + 3;
+  }
+
+  // 12. Other Attachments (checkbox style)
+  fc.text('12. Other Attachments', M + 2, cy, { size: F_SMALL, bold: true });
+  fc.rect(M + 130, cy - CB + 2, CB, CB, {});
+  cy -= FH;
+
+  fc.pageFooter(1);
+  return doc;
+}
+
+
+async function renderKeyPersons(fields, xmlStr) {
+  // ── Parse all key persons from XFA XML ──────────────────────────────────
+  function parseKeyPersons(xml) {
+    if (!xml) return [];
+    const parser = new DOMParser();
+    const xdoc = parser.parseFromString(xml, 'application/xml');
+    const persons = [];
+
+    // All elements use namespace prefixes — strip them for lookup
+    // childByLocalName already handles this via tagName.split(':').pop()
+
+    // Helper: get child text by local tag name, checking multiple prefixes
+    function gt(parent, tag) {
+      if (!parent) return '';
+      const el = childByLocalName(parent, tag);
+      return el ? sanitize(el.textContent || '') : '';
+    }
+
+    // Extract a full person from a Profile element
+    // Structure: Profile > Name, Title, Address, Phone, Email, OrganizationName,
+    //            Department, Credential, ProjectRole, BioSketchsAttached, etc.
+    function extractFromProfile(profileEl, label) {
+      if (!profileEl) return null;
+
+      const nameEl    = childByLocalName(profileEl, 'Name');
+      const addrEl    = childByLocalName(profileEl, 'Address');
+      const bioEl     = childByLocalName(
+                          childByLocalName(profileEl, 'BioSketchsAttached'),
+                          'BioSketchAttached'
+                        );
+      const suppEl    = childByLocalName(
+                          childByLocalName(profileEl, 'SupportsAttached'),
+                          'SupportAttached'
+                        );
+
+      return {
+        label,
+        prefix:     nameEl ? gt(nameEl, 'PrefixName') : '',
+        first:      nameEl ? gt(nameEl, 'FirstName')  : '',
+        middle:     nameEl ? gt(nameEl, 'MiddleName') : '',
+        last:       nameEl ? gt(nameEl, 'LastName')   : '',
+        suffix:     nameEl ? gt(nameEl, 'SuffixName') : '',
+        title:      gt(profileEl, 'Title'),
+        org:        gt(profileEl, 'OrganizationName'),
+        dept:       gt(profileEl, 'Department') || gt(profileEl, 'DepartmentName'),
+        division:   gt(profileEl, 'Division')   || gt(profileEl, 'DivisionName'),
+        street1:    addrEl ? gt(addrEl, 'Street1')       : '',
+        street2:    addrEl ? gt(addrEl, 'Street2')       : '',
+        city:       addrEl ? gt(addrEl, 'City')          : '',
+        county:     addrEl ? gt(addrEl, 'County')        : '',
+        state:      addrEl ? gt(addrEl, 'State')         : '',
+        province:   addrEl ? gt(addrEl, 'Province')      : '',
+        country:    addrEl ? gt(addrEl, 'Country')       : '',
+        zip:        addrEl ? gt(addrEl, 'ZipPostalCode') : '',
+        phone:      gt(profileEl, 'Phone') || gt(profileEl, 'PhoneNumber'),
+        fax:        gt(profileEl, 'Fax')   || gt(profileEl, 'FaxNumber'),
+        email:      gt(profileEl, 'Email') || gt(profileEl, 'EmailAddress'),
+        credential: gt(profileEl, 'Credential') || gt(profileEl, 'CredentialLogin'),
+        role:       gt(profileEl, 'ProjectRole'),
+        roleOther:  gt(profileEl, 'OtherProjectRoleCategory'),
+        degreeType: gt(profileEl, 'DegreeType'),
+        degreeYear: gt(profileEl, 'DegreeYear'),
+        bioFile:    bioEl  ? gt(bioEl,  'FileName') : '',
+        suppFile:   suppEl ? gt(suppEl, 'FileName') : '',
+      };
+    }
+
+    // Navigate to the RR_KeyPersonExpanded_4_0 form element
+    // Path: xfa:datasets > xfa:data > GrantApplicationWrapper > GrantApplication
+    //       > Forms > RR_KeyPersonExpanded_4_0:RR_KeyPersonExpanded_4_0
+    let node = xdoc.documentElement; // <xfa:datasets>
+    for (const step of ['data', 'GrantApplicationWrapper', 'GrantApplication', 'Forms']) {
+      if (!node) break;
+      node = childByLocalName(node, step);
+    }
+    // The form element local name is 'RR_KeyPersonExpanded_4_0'
+    const formEl = node ? childByLocalName(node, 'RR_KeyPersonExpanded_4_0') : null;
+
+    if (!formEl) return [];
+
+    // PDPI: <RR_KeyPersonExpanded_4_0:PDPI> > <RR_KeyPersonExpanded_4_0:Profile>
+    const pdpiEl    = childByLocalName(formEl, 'PDPI');
+    const pdpiProf  = pdpiEl ? childByLocalName(pdpiEl, 'Profile') : null;
+    if (pdpiProf) {
+      const p = extractFromProfile(pdpiProf, 'PROFILE - Project Director/Principal Investigator');
+      if (p) persons.push(p);
+    }
+
+    // Additional key persons: <RR_KeyPersonExpanded_4_0:KeyPerson> (may repeat)
+    // Each is a direct child of formEl (sibling to PDPI)
+    const kpElems = childrenByLocalName(formEl, 'KeyPerson');
+    kpElems.forEach((kpEl, idx) => {
+      const profEl = childByLocalName(kpEl, 'Profile');
+      if (profEl) {
+        const p = extractFromProfile(profEl, `PROFILE - Senior/Key Person ${idx + 1}`);
+        if (p) persons.push(p);
+      }
+    });
+
+    return persons;
+  }
+
+  const persons = parseKeyPersons(xmlStr);
+
+  // ── Layout constants ─────────────────────────────────────────────────────
+  const BLOCK_H  = 195; // estimated height of one person block (pt)
+  const PAGE_TOP = PH - M - 36; // y to start first block (below page title)
+  const PAGE_BOT = 54;           // y floor (above footer)
+  const FIELD_H  = 11;           // height of each field row
+  const BOX_PAD  = 2;            // padding inside boxes
+
+  const COL_LABEL_W = 118; // label column width
+  const VAL_X = M + COL_LABEL_W + 2;
+  const VAL_W = TW - COL_LABEL_W - 2;
+
+  // ── Create doc and first page ─────────────────────────────────────────────
+  const { doc, fc: firstFc } = await newFormDoc();
+  let curFc = firstFc;
+  let pageNum = 1;
+
+  function newPage() {
+    pageNum++;
+    curFc = addPageToSync(doc, firstFc);
+    curFc.omgHeader('4040-0001', '11/30/2025');
+    return PH - M - 14;
+  }
+
+  // ── Draw a single labeled field row ──────────────────────────────────────
+  function drawField(label, value, cy, opts = {}) {
+    const { wide = false, valX = VAL_X } = opts;
+    const maxW = PW - M - valX - 2;
+    curFc.text(label, M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    // Draw value box
+    curFc.rect(valX, cy - 3, PW - M - valX - (wide ? 0 : 0), FIELD_H, {});
+    if (value) {
+      const fitted = curFc.fitText(value, false, F_SMALL, maxW - 4);
+      curFc.text(fitted, valX + 3, cy, { size: F_SMALL });
+    }
+    return cy - FIELD_H;
+  }
+
+  // ── Draw a split row (two fields side by side) ────────────────────────────
+  function drawSplitRow(leftLabel, leftVal, rightLabel, rightVal, cy, splitX) {
+    const leftValX = M + curFc.textWidth(leftLabel, false, F_TINY) + 6;
+    const leftW = splitX - leftValX - 4;
+    curFc.text(leftLabel, M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    curFc.rect(leftValX, cy - 3, leftW, FIELD_H, {});
+    if (leftVal) curFc.text(curFc.fitText(leftVal, false, F_SMALL, leftW - 4), leftValX + 3, cy, { size: F_SMALL });
+
+    const rightLabelX = splitX + 4;
+    const rightValX = rightLabelX + curFc.textWidth(rightLabel, false, F_TINY) + 4;
+    const rightW = PW - M - rightValX - 2;
+    curFc.text(rightLabel, rightLabelX, cy, { size: F_TINY, color: COL_LABEL });
+    curFc.rect(rightValX, cy - 3, rightW, FIELD_H, {});
+    if (rightVal) curFc.text(curFc.fitText(rightVal, false, F_SMALL, rightW - 4), rightValX + 3, cy, { size: F_SMALL });
+    return cy - FIELD_H;
+  }
+
+  // ── Draw one person profile block ─────────────────────────────────────────
+  function drawPersonBlock(p, cy) {
+    // Profile header bar
+    curFc.rect(M, cy, TW, 12, { bg: COL_LIGHT_BLUE, border: true });
+    curFc.text(p.label, PW / 2, cy + 3, { size: F_SMALL, bold: true, align: 'center' });
+    cy -= 12;
+
+    // Row 1: Prefix | First Name | Middle Name
+    const prefW  = 55;
+    const firstW = 175;
+    const midW   = TW - prefW - firstW - 8;
+    // Prefix box
+    curFc.text('* Prefix:', M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    curFc.rect(M + 38, cy - 3, prefW, FIELD_H, {});
+    if (p.prefix) curFc.text(p.prefix, M + 41, cy, { size: F_SMALL });
+    // First Name box
+    const fnX = M + 38 + prefW + 4;
+    curFc.text('* First Name:', fnX, cy, { size: F_TINY, color: COL_LABEL });
+    const fnVX = fnX + curFc.textWidth('* First Name:', false, F_TINY) + 3;
+    curFc.rect(fnVX, cy - 3, firstW, FIELD_H, {});
+    if (p.first) curFc.text(curFc.fitText(p.first, false, F_SMALL, firstW - 4), fnVX + 3, cy, { size: F_SMALL });
+    // Middle Name box
+    const mnX = fnVX + firstW + 4;
+    curFc.text('Middle Name:', mnX, cy, { size: F_TINY, color: COL_LABEL });
+    const mnVX = mnX + curFc.textWidth('Middle Name:', false, F_TINY) + 3;
+    const mnW  = PW - M - mnVX - 2;
+    curFc.rect(mnVX, cy - 3, mnW, FIELD_H, {});
+    if (p.middle) curFc.text(curFc.fitText(p.middle, false, F_SMALL, mnW - 4), mnVX + 3, cy, { size: F_SMALL });
+    cy -= FIELD_H;
+
+    // Row 2: Last Name | Suffix
+    const lnW = 280;
+    curFc.text('* Last Name:', M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    const lnVX = M + curFc.textWidth('* Last Name:', false, F_TINY) + 6;
+    curFc.rect(lnVX, cy - 3, lnW, FIELD_H, {});
+    if (p.last) curFc.text(curFc.fitText(p.last, false, F_SMALL, lnW - 4), lnVX + 3, cy, { size: F_SMALL });
+    const sufX = lnVX + lnW + 4;
+    curFc.text('Suffix:', sufX, cy, { size: F_TINY, color: COL_LABEL });
+    const sufVX = sufX + curFc.textWidth('Suffix:', false, F_TINY) + 3;
+    const sufW  = PW - M - sufVX - 2;
+    curFc.rect(sufVX, cy - 3, sufW, FIELD_H, {});
+    if (p.suffix) curFc.text(p.suffix, sufVX + 3, cy, { size: F_SMALL });
+    cy -= FIELD_H;
+
+    // Row 3: Position/Title
+    cy = drawField('Position/Title:', p.title, cy);
+
+    // Row 4: Department
+    cy = drawField('Department:', p.dept, cy);
+
+    // Row 5: Division
+    cy = drawField('Division:', p.division, cy);
+
+    // Row 6: Street1
+    cy = drawField('* Street1:', p.street1, cy);
+
+    // Row 7: Street2
+    cy = drawField('Street2:', p.street2, cy);
+
+    // Row 8: City | County/Parish
+    cy = drawSplitRow('* City:', p.city, 'County / Parish:', p.county, cy, M + 310);
+
+    // Row 9: State | Province
+    cy = drawSplitRow('* State:', p.state, 'Province:', p.province, cy, M + 260);
+
+    // Row 10: Country | ZIP
+    cy = drawSplitRow('* Country:', p.country, '* Zip / Postal Code:', p.zip, cy, M + 260);
+
+    // Row 11: Phone | Fax
+    cy = drawSplitRow('* Phone Number:', p.phone, 'Fax Number:', p.fax, cy, M + 280);
+
+    // Row 12: Email
+    cy = drawField('* E-Mail:', p.email, cy);
+
+    // Row 13: Credential
+    cy = drawField('Credential, e.g., agency login:', p.credential, cy);
+
+    // Row 14: Project Role | Other Role Category
+    const roleBoxW = 120;
+    curFc.text('* Project Role:', M + 2, cy, { size: F_TINY, color: COL_LABEL });
+    const rlVX = M + curFc.textWidth('* Project Role:', false, F_TINY) + 6;
+    curFc.rect(rlVX, cy - 3, roleBoxW, FIELD_H, {});
+    if (p.role) curFc.text(curFc.fitText(p.role, false, F_SMALL, roleBoxW - 4), rlVX + 3, cy, { size: F_SMALL });
+    const orX = rlVX + roleBoxW + 6;
+    curFc.text('Other Project Role Category:', orX, cy, { size: F_TINY, color: COL_LABEL });
+    const orVX = orX + curFc.textWidth('Other Project Role Category:', false, F_TINY) + 3;
+    const orW  = PW - M - orVX - 2;
+    curFc.rect(orVX, cy - 3, orW, FIELD_H, {});
+    if (p.roleOther) curFc.text(curFc.fitText(p.roleOther, false, F_SMALL, orW - 4), orVX + 3, cy, { size: F_SMALL });
+    cy -= FIELD_H;
+
+    // Row 15: Degree Type
+    cy = drawField('Degree Type:', p.degreeType, cy);
+
+    // Row 16: Degree Year
+    cy = drawField('Degree Year:', p.degreeYear, cy);
+
+    // Attachment rows
+    const attLabelW = 140;
+    const attBoxW   = TW - attLabelW - 4;
+
+    // Biographical Sketch
+    curFc.rect(M, cy, TW, FIELD_H + 2, { bg: COL_LIGHT_GRAY });
+    curFc.text('*Attach Biographical Sketch', M + 4, cy + 2, { size: F_TINY, bold: true });
+    curFc.rect(M + attLabelW, cy, attBoxW, FIELD_H + 2, {});
+    if (p.bioFile) curFc.text(curFc.fitText(p.bioFile, false, F_TINY, attBoxW - 6), M + attLabelW + 3, cy + 2, { size: F_TINY });
+    cy -= (FIELD_H + 4);
+
+    // Current & Pending Support
+    curFc.rect(M, cy, TW, FIELD_H + 2, { bg: COL_LIGHT_GRAY });
+    curFc.text('Attach Current & Pending Support', M + 4, cy + 2, { size: F_TINY });
+    curFc.rect(M + attLabelW, cy, attBoxW, FIELD_H + 2, {});
+    if (p.suppFile) curFc.text(curFc.fitText(p.suppFile, false, F_TINY, attBoxW - 6), M + attLabelW + 3, cy + 2, { size: F_TINY });
+    cy -= (FIELD_H + 6);
+
+    return cy;
+  }
+
+  // ── Page title ─────────────────────────────────────────────────────────────
+  curFc.omgHeader('4040-0001', '11/30/2025');
+  let cy = PH - M - 10;
+
+  // Centered page title
+  curFc.text('RESEARCH & RELATED Senior/Key Person Profile (Expanded)', PW / 2, cy, {
+    size: 9, bold: true, align: 'center',
+  });
+  cy -= 18;
+
+  // ── Render each person ────────────────────────────────────────────────────
+  for (let i = 0; i < persons.length; i++) {
+    const p = persons[i];
+
+    // Each block is ~BLOCK_H tall; if not enough room, start new page
+    if (cy - BLOCK_H < PAGE_BOT) {
+      cy = newPage();
+      curFc.text('RESEARCH & RELATED Senior/Key Person Profile (Expanded) (continued)', PW / 2, cy, {
+        size: 9, bold: true, align: 'center',
+      });
+      cy -= 18;
+    }
+
+    cy = drawPersonBlock(p, cy);
+    cy -= 8; // gap between persons
+  }
+
+  // Footer note (last page)
+  if (cy - 20 > PAGE_BOT) {
+    curFc.text(
+      'To ensure proper performance of this form; after adding 20 additional Senior/Key Persons; please save your application, close the Adobe Reader, and reopen it.',
+      M, PAGE_BOT - 2, { size: F_TINY, color: COL_LABEL }
+    );
+  }
+
+  curFc.pageFooter(pageNum);
+  return doc;
+}
+
+
+async function renderPHS398Cover(fields, xmlStr) {
+  // ── Parse PHS398 Cover Page Supplement from XFA XML ─────────────────────
+  function parsePHS398(xml) {
+    if (!xml) return {};
+    const parser = new DOMParser();
+    const xdoc = parser.parseFromString(xml, 'application/xml');
+    function gt(el, tag) {
+      if (!el) return '';
+      const c = childByLocalName(el, tag);
+      return c ? sanitize(c.textContent || '') : '';
+    }
+    let node = xdoc.documentElement;
+    for (const step of ['data','GrantApplicationWrapper','GrantApplication','Forms','PHS398_CoverPageSupplement_5_0']) {
+      if (!node) break;
+      node = childByLocalName(node, step);
+    }
+    if (!node) return {};
+
+    const va      = childByLocalName(node, 'VertebrateAnimals');
+    const sc      = childByLocalName(node, 'StemCells');
+    const inc     = childByLocalName(node, 'IncomeBudgetPeriod');
+    const comp    = childByLocalName(node, 'ComplianceAssurance');
+    const hftIRB  = childByLocalName(node, 'HFTIRBConsentForm');
+    const fmrName = childByLocalName(node, 'FormerPD_Name');
+
+    // Cell lines - may be multiple
+    const cellLines = sc ? childrenByLocalName(childByLocalName(sc,'CellLines')||sc, 'CellLine').map(cl => sanitize(cl.textContent||'')) : [];
+
+    return {
+      // Section 1 - Vertebrate Animals
+      animalEuthanasia:  va ? gt(va, 'AnimalEuthanasiaIndicator')  : '',
+      avmaConsistent:    va ? gt(va, 'AVMAConsistentIndicator')    : '',
+      euthanasiaDesc:    va ? gt(va, 'EuthanasiaMethodDescription'): '',
+      // Section 2 - Program Income
+      programIncome:     gt(node, 'ProgramIncome'),
+      incomeBudgetPeriod: inc ? gt(inc, 'BudgetPeriod')      : '',
+      incomeAmount:       inc ? gt(inc, 'AnticipatedAmount')  : '',
+      incomeSource:       inc ? gt(inc, 'Source')             : '',
+      // Section 3 - Human Embryonic Stem Cells
+      stemCellsInvolved: sc ? gt(sc, 'isHumanStemCellsInvolved') : '',
+      stemCellsIndicator: sc ? gt(sc, 'StemCellsIndicator')      : '',
+      cellLines,
+      // Section 4 - Human Fetal Tissue
+      fetalTissue:       gt(node, 'isHumanFetalTissueInvolved'),
+      complianceFile:    comp ? gt(childByLocalName(comp,'attFile'), 'FileName') : '',
+      hftIRBFile:        hftIRB ? gt(childByLocalName(hftIRB,'attFile'), 'FileName') : '',
+      // Section 5 - Inventions and Patents
+      inventionsPatents: gt(node, 'IsInventionsAndPatents'),
+      prevReported:      gt(node, 'IsPreviouslyReported'),
+      // Section 6 - Change of Investigator/Institution
+      changeOfPDPI:      gt(node, 'IsChangeOfPDPI'),
+      fmrPrefix:         fmrName ? gt(fmrName, 'PrefixName')  : '',
+      fmrFirst:          fmrName ? gt(fmrName, 'FirstName')   : '',
+      fmrMiddle:         fmrName ? gt(fmrName, 'MiddleName')  : '',
+      fmrLast:           fmrName ? gt(fmrName, 'LastName')    : '',
+      fmrSuffix:         fmrName ? gt(fmrName, 'SuffixName')  : '',
+      changeOfInst:      gt(node, 'IsChangeOfInstitution'),
+      fmrInstitution:    gt(node, 'FormerInstitutionName'),
+    };
+  }
+
+  const d = parsePHS398(xmlStr) || {};
+  function isY(v) { return v && v.toUpperCase().startsWith('Y'); }
+  function isN(v) { return !v || v.toUpperCase().startsWith('N'); }
+
+  // ── Layout helpers ────────────────────────────────────────────────────────
+  const { doc, fc: firstFc } = await newFormDoc();
+  let curFc = firstFc;
+  let pageNum = 1;
+
+  function newPage() {
+    pageNum++;
+    curFc = addPageToSync(doc, firstFc);
+    curFc.omgHeader('0925-0001', '12/31/2027');
+    return PH - M - 10;
+  }
+
+  const FH  = 12;
+  const CB  = 8;
+  const IND = 10;
+  const IND2 = 22;
+
+  function drawCB(x, cy, checked) {
+    curFc.rect(x, cy - CB + 2, CB, CB, {});
+    if (checked) curFc.text('x', x + 1, cy - CB + 4, { size: 7, bold: true });
+  }
+
+  function drawYN(x, cy, yesChecked, noChecked) {
+    drawCB(x, cy, yesChecked);
+    curFc.text('Yes', x + CB + 2, cy, { size: F_SMALL });
+    const nx = x + CB + 22;
+    drawCB(nx, cy, noChecked);
+    curFc.text('No', nx + CB + 2, cy, { size: F_SMALL });
+  }
+
+  function sectionHdr(label, cy) {
+    curFc.rect(M, cy, TW, 13, { bg: COL_LIGHT_BLUE });
+    curFc.text(label, M + 4, cy + 3, { size: F_SMALL, bold: true });
+    return cy - 13;
+  }
+
+  function inputBox(label, value, cx, cy, boxW) {
+    curFc.text(label, cx + 2, cy, { size: F_SMALL });
+    const lw = curFc.textWidth(label, false, F_SMALL) + 4;
+    const bx = cx + lw;
+    const bw = boxW || (PW - M - bx - 2);
+    curFc.rect(bx, cy - 3, bw, FH - 1, {});
+    if (value) curFc.text(curFc.fitText(value, false, F_SMALL, bw - 6), bx + 3, cy, { size: F_SMALL });
+    return cy - FH;
+  }
+
+  function textAreaBox(cy, value, h = 22) {
+    curFc.rect(M + IND2, cy - h + 3, TW - IND2, h, {});
+    if (value) curFc.text(curFc.fitText(value, false, F_SMALL, TW - IND2 - 6), M + IND2 + 3, cy - 2, { size: F_SMALL });
+    return cy - h - 2;
+  }
+
+  // ── Page 1 ────────────────────────────────────────────────────────────────
+  curFc.omgHeader('0925-0001', '12/31/2027');
+  let cy = PH - M - 10;
+
+  // Title
+  curFc.text('PHS 398 Cover Page Supplement', PW / 2, cy, { size: 11, bold: true, align: 'center' });
+  cy -= 16;
+
+  // ── SECTION 1: Vertebrate Animals ────────────────────────────────────────
+  cy = sectionHdr('1. Vertebrate Animals Section', cy);
+  cy -= 2;
+
+  // Are vertebrate animals euthanized?
+  curFc.text('Are vertebrate animals euthanized?', M + 4, cy, { size: F_SMALL });
+  drawYN(M + TW - 80, cy, isY(d.animalEuthanasia), isN(d.animalEuthanasia));
+  cy -= FH;
+
+  curFc.text("If 'Yes' to euthanasia", M + IND + 4, cy, { size: F_SMALL, color: COL_LABEL });
+  cy -= FH;
+
+  // Is method consistent with AVMA guidelines?
+  curFc.text('Is method consistent with American Veterinary', M + IND2 + 4, cy, { size: F_SMALL });
+  cy -= 9;
+  curFc.text('Medical Association (AVMA) guidelines?', M + IND2 + 4, cy, { size: F_SMALL });
+  drawYN(M + TW - 80, cy, isY(d.avmaConsistent), isN(d.avmaConsistent) && isY(d.animalEuthanasia));
+  cy -= FH + 2;
+
+  // If No to AVMA
+  curFc.text("If 'No' to AVMA guidelines, describe method and", M + IND2 + 4, cy, { size: F_SMALL });
+  cy -= 9;
+  curFc.text('provide scientific justification', M + IND2 + 4, cy, { size: F_SMALL });
+  cy -= 4;
+  cy = textAreaBox(cy, d.euthanasiaDesc, 24);
+  cy -= 4;
+
+  // ── SECTION 2: Program Income ─────────────────────────────────────────────
+  cy = sectionHdr('2. *Program Income Section', cy);
+  cy -= 2;
+
+  curFc.text('*Is program income anticipated during the periods for which the grant support is requested?', M + 4, cy, { size: F_SMALL });
+  cy -= FH;
+
+  drawCB(M + IND + 4, cy, isY(d.programIncome));
+  curFc.text('Yes', M + IND + 14, cy, { size: F_SMALL });
+  drawCB(M + IND + 38, cy, isN(d.programIncome));
+  curFc.text('No', M + IND + 48, cy, { size: F_SMALL });
+  cy -= FH + 2;
+
+  curFc.text("If you checked 'yes' above (indicating that program income is anticipated), then use the format below to reflect the amount and", M + 4, cy, { size: 6.5, color: COL_LABEL });
+  cy -= 9;
+  curFc.text("source(s). Otherwise, leave this section blank.", M + 4, cy, { size: 6.5, color: COL_LABEL });
+  cy -= FH;
+
+  // Budget period table headers
+  const col1 = M + 4, col2 = M + 90, col3 = M + 220;
+  curFc.text('*Budget Period', col1, cy, { size: F_SMALL, bold: true });
+  curFc.text('*Anticipated Amount ($)', col2, cy, { size: F_SMALL, bold: true });
+  curFc.text('*Source(s)', col3, cy, { size: F_SMALL, bold: true });
+  cy -= 10;
+
+  // Income row (box per column)
+  curFc.rect(col1, cy - 3, 82, FH, {});
+  if (d.incomeBudgetPeriod) curFc.text(d.incomeBudgetPeriod, col1 + 3, cy, { size: F_SMALL });
+  curFc.rect(col2, cy - 3, 125, FH, {});
+  if (d.incomeAmount) curFc.text(d.incomeAmount, col2 + 3, cy, { size: F_SMALL });
+  curFc.rect(col3, cy - 3, PW - M - col3 - 2, FH, {});
+  if (d.incomeSource) curFc.text(curFc.fitText(d.incomeSource, false, F_SMALL, PW - M - col3 - 8), col3 + 3, cy, { size: F_SMALL });
+  cy -= FH + 6;
+
+  // ── SECTION 3: Human Embryonic Stem Cells ────────────────────────────────
+  cy = sectionHdr('3. Human Embryonic Stem Cells Section', cy);
+  cy -= 2;
+
+  curFc.text('*Does the proposed project involve human embryonic stem cells?', M + 4, cy, { size: F_SMALL });
+  drawYN(M + TW - 80, cy, isY(d.stemCellsInvolved), isN(d.stemCellsInvolved));
+  cy -= FH + 2;
+
+  // Long instruction text
+  const scText = 'If the proposed project involves human embryonic stem cells, list below the registration number of the specific cell line(s) from the following list: https://grants.nih.gov/stem_cells/registry/current.htm. Or, if a specific stem cell line cannot be referenced at this time, check the box indicating that one from the registry will be used.';
+  cy = curFc.wrapText(scText, M + 4, cy, TW - 8, 6.5, 9);
+  cy -= 4;
+
+  // Specific stem cell checkbox
+  drawCB(M + IND + 4, cy, isY(d.stemCellsIndicator));
+  curFc.text('Specific stem cell line cannot be referenced at this time. One from the registry will be used.', M + IND + 15, cy, { size: F_SMALL });
+  cy -= FH + 2;
+
+  // Cell Lines
+  curFc.text('Cell Line(s) (Example: 0004):', M + 4, cy, { size: F_SMALL, bold: true });
+  cy -= FH;
+  curFc.rect(M + IND, cy - 3, 60, FH, {});
+  if (d.cellLines && d.cellLines.length > 0) curFc.text(d.cellLines[0], M + IND + 3, cy, { size: F_SMALL });
+  cy -= FH + 6;
+
+  // ── SECTION 4: Human Fetal Tissue ────────────────────────────────────────
+  cy = sectionHdr('4. Human Fetal Tissue Section', cy);
+  cy -= 2;
+
+  curFc.text('*Does the proposed project involve human fetal tissue obtained from elective abortions?', M + 4, cy, { size: F_SMALL });
+  drawYN(M + TW - 80, cy, isY(d.fetalTissue), isN(d.fetalTissue));
+  cy -= FH + 2;
+
+  curFc.text("If 'yes' then provide the HFT Compliance Assurance", M + 4, cy, { size: F_SMALL });
+  cy -= FH;
+  curFc.rect(M + IND2, cy - 3, 160, FH, {});
+  if (d.complianceFile) curFc.text(curFc.fitText(d.complianceFile, false, F_SMALL, 154), M + IND2 + 3, cy, { size: F_SMALL });
+  cy -= FH + 4;
+
+  curFc.text("If 'yes' then provide the HFT Sample IRB Consent Form", M + 4, cy, { size: F_SMALL });
+  cy -= FH;
+  curFc.rect(M + IND2, cy - 3, 160, FH, {});
+  if (d.hftIRBFile) curFc.text(curFc.fitText(d.hftIRBFile, false, F_SMALL, 154), M + IND2 + 3, cy, { size: F_SMALL });
+  cy -= FH + 4;
+
+  // ── PAGE 2 ─────────────────────────────────────────────────────────────────
+  cy = newPage();
+  curFc.text('PHS 398 Cover Page Supplement', PW / 2, cy, { size: 11, bold: true, align: 'center' });
+  cy -= 16;
+
+  // ── SECTION 5: Inventions and Patents ─────────────────────────────────────
+  cy = sectionHdr('5. Inventions and Patents Section (for Renewal applications)', cy);
+  cy -= 2;
+
+  curFc.text('*Inventions and Patents:', M + 4, cy, { size: F_SMALL });
+  drawYN(M + 115, cy, isY(d.inventionsPatents), isN(d.inventionsPatents));
+  cy -= FH + 2;
+
+  curFc.text("If 'Yes' then answer the following:", M + IND + 4, cy, { size: F_SMALL, color: COL_LABEL });
+  cy -= FH;
+
+  curFc.text('*Previously Reported:', M + IND2 + 4, cy, { size: F_SMALL });
+  drawYN(M + IND2 + 110, cy, isY(d.prevReported), isN(d.prevReported));
+  cy -= FH + 6;
+
+  // ── SECTION 6: Change of Investigator / Institution ───────────────────────
+  cy = sectionHdr('6. Change of Investigator/Change of Recipient Organization Section', cy);
+  cy -= 2;
+
+  // Change of PDPI checkbox
+  drawCB(M + 4, cy, isY(d.changeOfPDPI));
+  curFc.text('Change of Project Director/Principal Investigator', M + 15, cy, { size: F_SMALL });
+  cy -= FH + 2;
+
+  curFc.text('Name of former Project Director/Principal Investigator:', M + IND + 4, cy, { size: F_SMALL, color: COL_LABEL });
+  cy -= FH;
+
+  // Name fields for former PDPI
+  const nameFields = [
+    ['Prefix:', d.fmrPrefix, 55],
+    ['*First Name:', d.fmrFirst, 120],
+    ['Middle Name:', d.fmrMiddle, 120],
+  ];
+  let nx = M + IND2 + 4;
+  for (const [lbl, val, bw] of nameFields) {
+    curFc.text(lbl, nx, cy, { size: F_SMALL, color: COL_LABEL });
+    const lw = curFc.textWidth(lbl, false, F_SMALL) + 3;
+    curFc.rect(nx + lw, cy - 3, bw, FH - 1, {});
+    if (val) curFc.text(curFc.fitText(val, false, F_SMALL, bw - 4), nx + lw + 3, cy, { size: F_SMALL });
+    nx += lw + bw + 6;
+  }
+  cy -= FH;
+
+  curFc.text('*Last Name:', M + IND2 + 4, cy, { size: F_SMALL, color: COL_LABEL });
+  const lnLW = curFc.textWidth('*Last Name:', false, F_SMALL) + 3;
+  curFc.rect(M + IND2 + 4 + lnLW, cy - 3, TW - IND2 - lnLW - 6, FH - 1, {});
+  if (d.fmrLast) curFc.text(curFc.fitText(d.fmrLast, false, F_SMALL, TW - IND2 - lnLW - 10), M + IND2 + 4 + lnLW + 3, cy, { size: F_SMALL });
+  cy -= FH;
+
+  curFc.text('Suffix:', M + IND2 + 4, cy, { size: F_SMALL, color: COL_LABEL });
+  const sufLW = curFc.textWidth('Suffix:', false, F_SMALL) + 3;
+  curFc.rect(M + IND2 + 4 + sufLW, cy - 3, 60, FH - 1, {});
+  if (d.fmrSuffix) curFc.text(d.fmrSuffix, M + IND2 + 4 + sufLW + 3, cy, { size: F_SMALL });
+  cy -= FH + 6;
+
+  // Change of Institution checkbox
+  drawCB(M + 4, cy, isY(d.changeOfInst));
+  curFc.text('Change of Recipient Organization', M + 15, cy, { size: F_SMALL });
+  cy -= FH + 2;
+
+  curFc.text('*Name of former organization:', M + IND + 4, cy, { size: F_SMALL, color: COL_LABEL });
+  cy -= FH;
+  curFc.rect(M + IND2, cy - 3, TW - IND2, FH, {});
+  if (d.fmrInstitution) curFc.text(curFc.fitText(d.fmrInstitution, false, F_SMALL, TW - IND2 - 6), M + IND2 + 3, cy, { size: F_SMALL });
+
+  curFc.pageFooter(pageNum);
+  return doc;
+}
+
+
+async function renderResearchPlan(fields, xmlStr) {
+  // Parse all attachment filenames from XFA XML
+  function parseResearchPlan(xml) {
+    if (!xml) return {};
+    const parser = new DOMParser();
+    const xdoc = parser.parseFromString(xml, 'application/xml');
+    function gt(el, tag) {
+      if (!el) return '';
+      const c = childByLocalName(el, tag);
+      return c ? sanitize(c.textContent || '') : '';
+    }
+    function fname(el) {
+      const att = childByLocalName(el, 'attFile') || childByLocalName(el, 'AttachedFile');
+      return att ? gt(att, 'FileName') : '';
+    }
+    let node = xdoc.documentElement;
+    for (const step of ['data','GrantApplicationWrapper','GrantApplication','Forms','PHS398_ResearchPlan_5_0']) {
+      if (!node) break;
+      node = childByLocalName(node, step);
+    }
+    if (!node) return {};
+    const rpa = childByLocalName(node, 'ResearchPlanAttachments');
+    if (!rpa) return {};
+    function f(tag) {
+      const el = childByLocalName(rpa, tag);
+      return el ? fname(el) : '';
+    }
+    return {
+      intro:          f('IntroductionToApplication'),
+      specificAims:   f('SpecificAims'),
+      strategy:       f('ResearchStrategy'),
+      progressReport: f('ProgressReportPublicationList'),
+      vertebrate:     f('VertebrateAnimals'),
+      selectAgent:    f('SelectAgentResearch'),
+      mpiPlan:        f('MultiplePDPILeadershipPlan'),
+      consortium:     f('ConsortiumContractualArrangements'),
+      lettersSupport: f('LettersOfSupport'),
+      resourceSharing:f('ResourceSharingPlans'),
+      otherPlans:     f('OtherPlans'),
+      authentication: f('KeyBiologicalAndOrChemicalResources'),
+      appendix:       f('Appendix'),
+    };
+  }
+
+  const d = parseResearchPlan(xmlStr);
+  const { doc, fc } = await newFormDoc();
+  fc.omgHeader('0925-0001', '12/31/2027');
+
+  // ── Layout ────────────────────────────────────────────────────────────────
+  // The form is a strict two-column grid:
+  //   LEFT CELL  : item number + label text
+  //   RIGHT CELL : attachment filename box
+  // They are drawn as two separate bordered rects sharing only their common edge.
+
+  const SH   = 13;  // section header height
+  const RH1  = 14;  // single-line row height
+  const RH2  = 24;  // two-line row height
+  const GAP  = 5;   // vertical gap between sections
+
+  // Column split: label takes 52% of TW, filename box takes 48%
+  const SPLIT  = Math.round(TW * 0.52);
+  const LBL_X  = M;           // left edge of label cell
+  const LBL_W  = SPLIT;       // label cell width
+  const BOX_X  = M + SPLIT;   // left edge of filename cell
+  const BOX_W  = TW - SPLIT;  // filename cell width
+
+  // Text insets — keep text clearly inside each cell, away from borders
+  const LBL_PAD_L = 4;   // left padding inside label cell
+  const LBL_PAD_R = 8;   // right padding inside label cell (away from divider)
+  const BOX_PAD_L = 5;   // left padding inside filename cell
+  const BOX_PAD_R = 5;   // right padding inside filename cell
+
+  let cy = PH - M;
+  cy -= 10;
+
+  // ── Title ─────────────────────────────────────────────────────────────────
+  fc.text('PHS 398 Research Plan', PW / 2, cy, { size: 11, bold: true, align: 'center' });
+  cy -= 18;
+
+  // ── Section header bar ─────────────────────────────────────────────────────
+  function sectionHdr(label) {
+    fc.rect(LBL_X, cy - SH, TW, SH, { bg: COL_LIGHT_BLUE });
+    fc.text(label, LBL_X + LBL_PAD_L, cy - SH + (SH - F_SMALL) / 2 + 1,
+            { size: F_SMALL, bold: true });
+    cy -= SH;
+  }
+
+  // ── Row with two separate bordered cells ───────────────────────────────────
+  function row(num, label, filename, required = false) {
+    const lines = label.split('\n');
+    const rh = lines.length > 1 ? RH2 : RH1;
+
+    // ── Left cell ─────────────────────────────────────────────────────────
+    fc.rect(LBL_X, cy - rh, LBL_W, rh, {});
+
+    const tx   = LBL_X + LBL_PAD_L;
+    const maxW = LBL_W - LBL_PAD_L - LBL_PAD_R; // text must stay within this width
+
+    if (lines.length > 1) {
+      const prefix = num ? `${num}  ` : '';
+      const y1 = cy - 4;
+      const y2 = cy - 4 - (F_SMALL + 3);
+      const indent = num ? fc.textWidth(`${num}  `, false, F_SMALL) : 0;
+      fc.text(fc.fitText(prefix + lines[0], false, F_SMALL, maxW), tx, y1, { size: F_SMALL });
+      if (lines[1]) fc.text(fc.fitText(lines[1], false, F_SMALL, maxW - indent), tx + indent, y2, { size: F_SMALL });
+    } else {
+      const ty = cy - rh + (rh + F_SMALL) / 2 - 1;
+      const prefix = num ? `${num}  ` : '';
+      fc.text(fc.fitText(prefix + label, false, F_SMALL, maxW), tx, ty, { size: F_SMALL });
+    }
+
+    // ── Right cell ────────────────────────────────────────────────────────
+    if (required && !filename) {
+      fc.rect(BOX_X, cy - rh, BOX_W, rh, { bg: PDFLib.rgb(1, 1, 0) });
+    } else {
+      fc.rect(BOX_X, cy - rh, BOX_W, rh, {});
+    }
+    if (filename) {
+      const fy  = cy - rh + (rh + F_TINY) / 2 - 1;
+      const bw  = BOX_W - BOX_PAD_L - BOX_PAD_R;
+      fc.text(fc.fitText(filename, false, F_TINY, bw), BOX_X + BOX_PAD_L, fy, { size: F_TINY });
+    }
+
+    cy -= rh;
+  }
+
+  // ── INTRODUCTION ──────────────────────────────────────────────────────────
+  sectionHdr('Introduction');
+  row('1.', 'Introduction to Application\n(for Resubmission and Revision applications)', d.intro);
+  cy -= GAP;
+
+  // ── RESEARCH PLAN SECTION ─────────────────────────────────────────────────
+  sectionHdr('Research Plan Section');
+  row('2.',  'Specific Aims',                   d.specificAims);
+  row('3.',  '*Research Strategy',               d.strategy, true);
+  row('4.',  'Progress Report Publication List', d.progressReport);
+  cy -= GAP;
+
+  // ── OTHER RESEARCH PLAN SECTION ───────────────────────────────────────────
+  sectionHdr('Other Research Plan Section');
+  row('5.',  'Vertebrate Animals',                                        d.vertebrate);
+  row('6.',  'Select Agent Research',                                     d.selectAgent);
+  row('7.',  'Multiple PD/PI Leadership Plan',                            d.mpiPlan);
+  row('8.',  'Consortium/Contractual Arrangements',                       d.consortium);
+  row('9.',  'Letters of Support',                                        d.lettersSupport);
+  row('10.', 'Resource Sharing Plan(s)',                                  d.resourceSharing);
+  row('11.', 'Other Plan(s)',                                             d.otherPlans);
+  row('12.', 'Authentication of Key Biological and/or\nChemical Resources', d.authentication);
+  cy -= GAP;
+
+  // ── APPENDIX ──────────────────────────────────────────────────────────────
+  sectionHdr('Appendix');
+  row('13.', 'Appendix', d.appendix);
+
+  fc.pageFooter(1);
+  return doc;
+}
+
+async function renderHumanSubjects(fields, xmlStr) {
+  // Parse Human Subjects data from XFA XML
+  function parseHS(xml) {
+    if (!xml) return {};
+    const parser = new DOMParser();
+    const xdoc = parser.parseFromString(xml, 'application/xml');
+    function gt(el, tag) {
+      if (!el) return '';
+      const c = childByLocalName(el, tag);
+      return c ? sanitize(c.textContent || '') : '';
+    }
+    function fname(el) {
+      const att = childByLocalName(el, 'attFile') || childByLocalName(el, 'AttachedFile') || childByLocalName(el, 'FileName');
+      if (!att) return '';
+      if ((att.tagName || '').split(':').pop() === 'FileName') return sanitize(att.textContent || '');
+      return gt(att, 'FileName');
+    }
+    let node = xdoc.documentElement;
+    for (const step of ['data','GrantApplicationWrapper','GrantApplication','Forms','PHSHumanSubjectsAndClinicalTrialsInfo_3_0']) {
+      if (!node) break;
+      node = childByLocalName(node, step);
+    }
+    if (!node) return {};
+
+    const expl  = childByLocalName(node, 'Explanation');
+    const ori   = childByLocalName(node, 'OtherRequestedInformation');
+    const hatt  = childByLocalName(node, 'HumanSubjectATT');
+    const atts  = hatt ? childrenByLocalName(hatt, 'ATT') : [];
+    const dos   = childrenByLocalName(node, 'DelayedOnsetStudy');
+    const hsa   = childByLocalName(node, 'HumanSubjectStudyAttachment');
+    const studies = hsa ? childrenByLocalName(hsa, 'HumanSubjectStudy_3_0') : [];
+
+    const exemptNums = childByLocalName(node, 'ExemptionNumbers');
+    const numList = exemptNums ? childrenByLocalName(exemptNums, 'ExemptionNumber').map(e => sanitize(e.textContent||'')) : [];
+
+    return {
+      involveSpecimens:  gt(node, 'InvolveHumanSpecimens'),
+      humanSubjectsInd:  gt(node, 'HumanSubjectsIndicator'),
+      exemptFedReg:      gt(node, 'ExemptFedReg'),
+      exemptNums:        numList,
+      explanationFile:   expl ? fname(expl) : '',
+      oriFile:           ori  ? fname(ori)  : '',
+      studyFiles:        atts.map(a => {
+        const af = childByLocalName(a, 'attFile');
+        return af ? gt(af, 'FileName') : '';
+      }),
+      numStudies:        atts.length || studies.length,
+      delayedStudies:    dos.map(d => ({
+        title:           gt(d, 'StudyTitle'),
+        clinTrial:       gt(d, 'AnticipatedClinicalTrial'),
+        justFile:        fname(childByLocalName(d, 'Justification') || d),
+      })),
+    };
+  }
+
+  const d = parseHS(xmlStr);
+  function isY(v) { return v && v.toUpperCase().startsWith('Y'); }
+  function isN(v) { return !v || v.toUpperCase().startsWith('N'); }
+
+  const { doc, fc } = await newFormDoc();
+  fc.omgHeader('0925-0001', '12/31/2027');
+
+  const FH = 12;
+  const CB = 8;
+
+  let cy = PH - M - 10;
+
+  // Title
+  fc.text('PHS Human Subjects and Clinical Trials Information', PW / 2, cy, { size: 10, bold: true, align: 'center' });
+  cy -= 18;
+
+  function drawCB(x, cy, checked) {
+    fc.rect(x, cy - CB + 2, CB, CB, {});
+    if (checked) fc.text('x', x + 1, cy - CB + 4, { size: 7, bold: true });
+  }
+  function drawYN(x, cy, yesChk, noChk) {
+    drawCB(x, cy, yesChk);
+    fc.text('Yes', x + CB + 2, cy, { size: F_SMALL });
+    const nx = x + 34;
+    drawCB(nx, cy, noChk);
+    fc.text('No', nx + CB + 2, cy, { size: F_SMALL });
+  }
+  function sectionHdr(label, cy) {
+    fc.rect(M, cy, TW, 13, { bg: COL_LIGHT_BLUE });
+    fc.text(label, M + 4, cy + 3, { size: F_SMALL, bold: true });
+    return cy - 13;
+  }
+
+  // ── Use of Human Specimens and/or Data ──────────────────────────────────
+  cy = sectionHdr('Use of Human Specimens and/or Data', cy);
+  cy -= 2;
+
+  const invSpec = isY(d.involveSpecimens);
+  fc.text('* Does any of the proposed research in the application involve human specimens and/or data?', M + 4, cy, { size: F_SMALL });
+  drawYN(PW - M - 80, cy, invSpec, !invSpec);
+  cy -= FH + 2;
+
+  fc.text('Provide an explanation for any use of human specimens and/or data not considered to be human subjects research.',
+    M + 4, cy, { size: 6.5, color: COL_LABEL });
+  cy -= FH;
+  fc.rect(M + 4, cy - 3, 200, FH, {});
+  if (d.explanationFile) fc.text(fc.fitText(d.explanationFile, false, F_TINY, 194), M + 7, cy, { size: F_TINY });
+  cy -= FH + 6;
+
+  // ── Info box (read-only reference from Other Project Info) ───────────────
+  const boxTop = cy;
+  fc.rect(M, cy - 60, TW, 62, { bg: PDFLib.rgb(0.97, 0.97, 0.97) });
+  fc.text('Please complete the human subjects section of the Research & Related Other Project Information form prior to completing this form.',
+    M + 4, cy - 2, { size: 6.5 });
+  cy -= 10;
+  fc.text('The following items are taken from the Research & Related Other Project Information form and displayed here for your reference. Any changes to these',
+    M + 4, cy - 2, { size: 6.5 });
+  cy -= 8;
+  fc.text("fields must be made on the Research & Related Other Project Information form and may impact the data items you are required to complete on this form.",
+    M + 4, cy - 2, { size: 6.5 });
+  cy -= 12;
+
+  const hsInd = isY(d.humanSubjectsInd);
+  fc.text('Are Human Subjects involved?', M + 14, cy, { size: F_SMALL });
+  drawYN(M + 200, cy, hsInd, !hsInd);
+  cy -= FH;
+
+  const isExempt = isY(d.exemptFedReg);
+  fc.text('Is the Project Exempt from Federal regulations?', M + 14, cy, { size: F_SMALL });
+  drawCB(M + 200, cy, isExempt);
+  fc.text('Yes', M + 200 + CB + 2, cy, { size: F_SMALL });
+  drawCB(M + 240, cy, !isExempt && hsInd);
+  fc.text('No', M + 240 + CB + 2, cy, { size: F_SMALL });
+  cy -= FH;
+
+  // Exemption numbers
+  fc.text('Exemption number:', M + 14, cy, { size: F_SMALL });
+  let ex = M + 110;
+  for (let i = 1; i <= 8; i++) {
+    drawCB(ex, cy, d.exemptNums && d.exemptNums.includes(String(i)));
+    fc.text(String(i), ex + CB + 2, cy, { size: F_TINY });
+    ex += 18;
+  }
+  cy -= FH + 4;
+
+  // ── If No / If Yes ────────────────────────────────────────────────────────
+  cy = sectionHdr('If No to Human Subjects', cy);
+  cy -= 2;
+  fc.text('Skip the rest of the PHS Human Subjects and Clinical Trials Information Form.', M + 14, cy, { size: F_SMALL, color: COL_LABEL });
+  cy -= FH + 2;
+
+  cy = sectionHdr('If Yes to Human Subjects', cy);
+  cy -= 2;
+  const addText = `Add a record for each proposed Human Subject Study by selecting 'Add New Study' or 'Add New Delayed Onset Study' as appropriate. Delayed onset studies are those for which there is no well-defined plan for human subject involvement at the time of submission, per agency policies on Delayed Onset Studies. For delayed onset studies, you will provide the study name and a justification for omission of human subjects study information.`;
+  cy = fc.wrapText(addText, M + 14, cy, TW - 18, 6.5, 9);
+  cy -= 6;
+
+  // ── Other Requested Information ───────────────────────────────────────────
+  cy = sectionHdr('Other Requested Information', cy);
+  cy -= 2;
+  fc.rect(M + 4, cy - 3, 200, FH, {});
+  if (d.oriFile) fc.text(fc.fitText(d.oriFile, false, F_TINY, 194), M + 7, cy, { size: F_TINY });
+  cy -= FH + 6;
+
+  // ── Study Record(s) ───────────────────────────────────────────────────────
+  cy = sectionHdr('Study Record(s)', cy);
+  cy -= 2;
+  fc.text('Attach human subject study records using unique filenames.', M + 4, cy, { size: F_SMALL, color: COL_LABEL });
+  cy -= FH + 2;
+
+  const numStudies = Math.max(d.numStudies || 0, 1);
+  for (let i = 0; i < numStudies; i++) {
+    fc.text(`${i + 1}) Please attach: Human Subject Study ${i + 1}`, M + 4, cy, { size: F_SMALL });
+    const bf = (d.studyFiles && d.studyFiles[i]) || '';
+    fc.rect(M + 200, cy - 3, 160, FH, {});
+    if (bf) fc.text(fc.fitText(bf, false, F_TINY, 154), M + 203, cy, { size: F_TINY });
+    cy -= FH + 2;
+  }
+  cy -= 4;
+
+  // ── Delayed Onset Study(ies) ──────────────────────────────────────────────
+  cy = sectionHdr('Delayed Onset Study(ies)', cy);
+  cy -= 2;
+
+  // Table header
+  const c1 = M + 4, c2 = M + 40, c3 = M + 240, c4 = M + 330;
+  const tblW = TW - 4;
+  fc.rect(M + 4, cy - FH + 2, 30, FH, { bg: COL_LIGHT_BLUE });
+  fc.rect(c2, cy - FH + 2, 195, FH, { bg: COL_LIGHT_BLUE });
+  fc.rect(c3, cy - FH + 2, 88, FH, { bg: COL_LIGHT_BLUE });
+  fc.rect(c4, cy - FH + 2, PW - M - c4 - 4, FH, { bg: COL_LIGHT_BLUE });
+  fc.text('Study Title', c2 + 70, cy - 2, { size: F_TINY, bold: true, align: 'center' });
+  fc.text('Anticipated\nClinical', c3 + 20, cy - 2, { size: F_TINY, bold: true });
+  fc.text('Trial?', c3 + 22, cy - 9, { size: F_TINY, bold: true });
+  fc.text('Justification', c4 + 60, cy - 2, { size: F_TINY, bold: true, align: 'center' });
+  cy -= FH;
+
+  const dos = d.delayedStudies && d.delayedStudies.length > 0 ? d.delayedStudies : [{ title: '', clinTrial: '', justFile: '' }];
+  for (const study of dos) {
+    const rowH = FH + 6;
+    fc.rect(M + 4, cy - rowH + 2, 30, rowH, {});
+    fc.rect(c2, cy - rowH + 2, 195, rowH, {});
+    if (study.title) fc.text(fc.fitText(study.title, false, F_TINY, 189), c2 + 3, cy - 4, { size: F_TINY });
+    fc.rect(c3, cy - rowH + 2, 88, rowH, {});
+    // Clinical trial checkbox (centered)
+    drawCB(c3 + 38, cy - rowH + rowH/2 + 2, isY(study.clinTrial));
+    fc.rect(c4, cy - rowH + 2, PW - M - c4 - 4, rowH, {});
+    if (study.justFile) fc.text(fc.fitText(study.justFile, false, F_TINY, PW - M - c4 - 10), c4 + 3, cy - 4, { size: F_TINY });
+    cy -= rowH;
+  }
+
+  fc.pageFooter(1);
+  return doc;
+}
+
+</script>
+<script>
+// ============================================================
+// merge_portfolio.js
+// ============================================================
+
+function extractEmbeddedFiles(doc) {
+  if (typeof PDFLib === 'undefined') return [];
+  const { PDFName, PDFDict, PDFArray } = PDFLib;
+  const results = [];
+  try {
+    const catalog = doc.catalog;
+    const namesDict = catalog.lookup(PDFName.of('Names'), PDFDict);
+    if (!namesDict) return results;
+    const efNode = namesDict.lookup(PDFName.of('EmbeddedFiles'), PDFDict);
+    if (!efNode) return results;
+    walkNameTree(efNode, results);
+  } catch (_) {}
+  return results;
+}
+
+function walkNameTree(node, results) {
+  if (typeof PDFLib === 'undefined') return;
+  const { PDFName, PDFDict, PDFArray, PDFRawStream } = PDFLib;
+  const namesArr = node.lookupMaybe(PDFName.of('Names'), PDFArray);
+  if (namesArr) {
+    const len = namesArr.size();
+    for (let i = 0; i + 1 < len; i += 2) {
+      try {
+        const fileSpec = namesArr.lookup(i + 1, PDFDict);
+        if (!fileSpec) continue;
+        const fnameVal = fileSpec.get(PDFName.of('F')) || fileSpec.get(PDFName.of('UF'));
+        const fname = pdfStrToJS(fnameVal) || ('file_' + (i / 2));
+        const efDict = fileSpec.lookupMaybe(PDFName.of('EF'), PDFDict);
+        if (!efDict) continue;
+        const efStream = efDict.lookupMaybe(PDFName.of('F'), PDFRawStream)
+                      || efDict.lookupMaybe(PDFName.of('UF'), PDFRawStream);
+        if (!efStream) continue;
+        const data = PDFLib.decodePDFRawStream(efStream).decode();
+        if (data && data.length > 0) results.push({ name: fname, data });
+      } catch (_) {}
+    }
+  }
+  const kidsArr = node.lookupMaybe(PDFName.of('Kids'), PDFArray);
+  if (kidsArr) {
+    const len = kidsArr.size();
+    for (let i = 0; i < len; i++) {
+      try {
+        const kid = kidsArr.lookup(i, PDFDict);
+        if (kid) walkNameTree(kid, results);
+      } catch (_) {}
+    }
+  }
+}
+
+function pdfStrToJS(obj) {
+  if (!obj) return '';
+  if (typeof obj.decodeText === 'function') return obj.decodeText();
+  if (typeof obj.asString === 'function') return obj.asString();
+  if (typeof obj.value === 'string') return obj.value;
+  const s = obj.toString ? obj.toString() : '';
+  return s.replace(/^\(|\)$/g, '').replace(/^<|>$/g, '') || s;
+}
+
+function shortName(filename) {
+  return filename.replace(/\.pdf$/i, '').replace(/[-_]/g, ' ').trim();
+}
+
+// ── PHS 398 Modular Budget Renderer ─────────────────────────────────────────
+// Parses and renders the PHS398 Modular Budget XFA form into a clean PDF.
+// Handles multiple budget periods (one page each) plus a cumulative summary.
+
+function parseModularBudget(xmlStr) {
+  if (!xmlStr) return null;
+  const parser = new DOMParser();
+  const xdoc = parser.parseFromString(xmlStr, 'application/xml');
+
+  function gt(el, tag) {
+    if (!el) return '';
+    const c = childByLocalName(el, tag);
+    return c ? sanitize(c.textContent || '') : '';
+  }
+
+  // Navigate to modular budget form node — try multiple known XFA tag names
+  let root = xdoc.documentElement;
+  for (const step of ['data', 'GrantApplicationWrapper', 'GrantApplication', 'Forms']) {
+    if (!root) break;
+    root = childByLocalName(root, step);
+  }
+  if (!root) return null;
+
+  // Try known form element names
+  let formEl = childByLocalName(root, 'PHS398_ModularBudget_1_2')
+            || childByLocalName(root, 'PHS398_ModularBudget_2_0')
+            || childByLocalName(root, 'PHS398_ModularBudget_1_0')
+            || childByLocalName(root, 'PHS398ModularBudget')
+            || null;
+
+  // Fallback: any child whose local name starts with "PHS398" and contains "Modular"
+  if (!formEl && root) {
+    for (const child of root.children) {
+      const t = child.tagName.includes(':') ? child.tagName.split(':').pop() : child.tagName;
+      if (/^PHS398.*[Mm]odular/.test(t) || /[Mm]odular.*Budget/.test(t)) {
+        formEl = child; break;
+      }
+    }
+  }
+  if (!formEl) return null;
+
+  // Budget periods
+  const periodEls = childrenByLocalName(formEl, 'BudgetPeriod');
+  if (!periodEls || periodEls.length === 0) return null;
+
+  const periods = periodEls.map((pe, i) => {
+    const indEl = childByLocalName(pe, 'IndirectCost');
+    return {
+      period:        i + 1,
+      startDate:     fmtDate(gt(pe, 'BudgetPeriodStartDate')),
+      endDate:       fmtDate(gt(pe, 'BudgetPeriodEndDate')),
+      directCost:    gt(pe, 'DirectCostsLessConsortiumFA') || gt(pe, 'DirectCosts'),
+      consortiumFA:  gt(pe, 'ConsortiumIndirectFA')        || gt(pe, 'ConsortiumFA'),
+      totalDirect:   gt(pe, 'TotalDirectCosts'),
+      indType:       indEl ? gt(indEl, 'IndirectCostType')          : '',
+      indRate:       indEl ? gt(indEl, 'IndirectCostRate')          : '',
+      indBase:       indEl ? gt(indEl, 'IndirectCostBase')          : '',
+      indFunds:      indEl ? gt(indEl, 'IndirectCostFundsRequested'): '',
+      cognizant:     gt(pe, 'CognizantFederalAgency'),
+      rateAgreement: fmtDate(gt(pe, 'IndirectCostRateAgreementDate')),
+      totalIndirect: gt(pe, 'TotalIndirectCosts'),
+      totalCosts:    gt(pe, 'TotalCosts'),
+    };
+  });
+
+  // Cumulative section
+  const cumEl = childByLocalName(formEl, 'CumulativeBudgetInfo')
+             || childByLocalName(formEl, 'CumulativeBudget');
+  const cum = {
+    totalDirectLessConsortium: cumEl ? gt(cumEl, 'TotalDirectCostsLessConsortiumFA') : '',
+    totalConsortiumFA:         cumEl ? gt(cumEl, 'TotalConsortiumFA')                : '',
+    totalDirect:               cumEl ? gt(cumEl, 'TotalDirectCosts')                 : '',
+    totalIndirect:             cumEl ? gt(cumEl, 'TotalIndirectCosts')               : '',
+    totalCosts:                cumEl ? gt(cumEl, 'TotalCosts')                       : '',
+  };
+
+  return { periods, cum };
+}
+
+async function renderModularBudget(xmlStr, pageStart = 1) {
+  const data = parseModularBudget(xmlStr);
+  const { doc, fc: firstFc } = await newFormDoc();
+
+  function drawEmptyPage(fcPage, periodNum, pageNum) {
+    fcPage.omgHeader('0925-0001', '2/28/2023');
+    fcPage.drawSectionLabel(M, PH - M - 16, TW, 14,
+      `PHS 398 Modular Budget — Budget Period ${periodNum}`);
+    fcPage.text('No modular budget data found for this period.',
+      M + 4, PH - M - 40, { size: F_SMALL, color: COL_LABEL });
+    fcPage.pageFooter(pageNum);
+  }
+
+  if (!data || data.periods.length === 0) {
+    drawEmptyPage(firstFc, 1, pageStart);
+    return { doc, numPeriods: 0 };
+  }
+
+  const SH   = 13;  // section header height
+  const RH   = 11;  // data row height
+  const BH   = 18;  // box height for labeled boxes
+  const GAP  = 5;
+
+  function periodPage(fcPage, p, pageNum) {
+    fcPage.omgHeader('0925-0001', '2/28/2023');
+    let cy = PH - M;
+    cy -= 10;
+
+    // Header
+    fcPage.text('PHS 398 Modular Budget', PW / 2, cy, { size: 10, bold: true, align: 'center' });
+    cy -= 14;
+
+    // Budget Period / Dates
+    fcPage.rect(M, cy - BH + 4, TW * 0.3, BH, {});
+    fcPage.text('Budget Period:', M + 3, cy, { size: F_TINY, color: COL_LABEL });
+    fcPage.text(String(p.period), M + 3 + fcPage.textWidth('Budget Period:', false, F_TINY) + 3, cy, { size: F_SMALL, bold: true });
+    fcPage.rect(M + TW * 0.3, cy - BH + 4, TW * 0.35, BH, {});
+    fcPage.text('Start Date:', M + TW * 0.3 + 3, cy, { size: F_TINY, color: COL_LABEL });
+    fcPage.text(p.startDate, M + TW * 0.3 + 3 + fcPage.textWidth('Start Date:', false, F_TINY) + 3, cy, { size: F_SMALL });
+    fcPage.rect(M + TW * 0.65, cy - BH + 4, TW * 0.35, BH, {});
+    fcPage.text('End Date:', M + TW * 0.65 + 3, cy, { size: F_TINY, color: COL_LABEL });
+    fcPage.text(p.endDate, M + TW * 0.65 + 3 + fcPage.textWidth('End Date:', false, F_TINY) + 3, cy, { size: F_SMALL });
+    cy -= BH + GAP;
+
+    // ── Section A: Direct Costs ──────────────────────────────────────────────
+    fcPage.rect(M, cy, TW, SH, { bg: COL_HEADER_BG2, border: false });
+    fcPage.text('A. Direct Costs', M + 4, cy + 3.5, { size: F_SMALL, bold: true, color: COL_WHITE });
+    fcPage.text('Funds Requested ($)', M + TW, cy + 3.5, { size: F_SMALL, bold: true, color: COL_WHITE, align: 'right' });
+    cy -= SH;
+
+    const VALX = PW - M - 90;
+    const VALW = 88;
+    function dataRow(label, value, indent = 0, bold = false) {
+      fcPage.rect(M, cy, TW, RH, {});
+      fcPage.text(label, M + 4 + indent, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL, bold });
+      if (value) {
+        const fmtVal = value.includes('.') ? fmtMoney(value) : value;
+        fcPage.text(fmtVal, PW - M - 3, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL, align: 'right' });
+      }
+      cy -= RH;
+    }
+
+    dataRow('Direct Cost less Consortium Indirect (F&A)', p.directCost);
+    dataRow('Consortium Indirect (F&A)', p.consortiumFA, 4);
+    dataRow('Total Direct Costs', p.totalDirect, 0, true);
+    cy -= GAP;
+
+    // ── Section B: Indirect Costs ────────────────────────────────────────────
+    fcPage.rect(M, cy, TW, SH, { bg: COL_HEADER_BG2, border: false });
+    fcPage.text('B. Indirect (F&A) Costs', M + 4, cy + 3.5, { size: F_SMALL, bold: true, color: COL_WHITE });
+    cy -= SH;
+
+    // Column headers
+    const cols = [
+      { label: 'Indirect (F&A) Type',       x: M,              w: TW * 0.25 },
+      { label: 'Indirect (F&A) Rate (%)',    x: M + TW * 0.25, w: TW * 0.15 },
+      { label: 'Indirect (F&A) Base ($)',    x: M + TW * 0.40, w: TW * 0.20 },
+      { label: 'Funds Requested ($)',        x: M + TW * 0.60, w: TW * 0.40 },
+    ];
+    for (const col of cols) {
+      fcPage.rect(col.x, cy, col.w, RH, { bg: COL_LIGHT_BLUE });
+      fcPage.text(col.label, col.x + 3, cy + (RH - F_TINY) / 2 + 1, { size: F_TINY, bold: true });
+    }
+    cy -= RH;
+    // Data row
+    for (const col of cols) { fcPage.rect(col.x, cy, col.w, RH, {}); }
+    fcPage.text(p.indType,  cols[0].x + 3, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL });
+    if (p.indRate)  fcPage.text(p.indRate,  cols[1].x + 3, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL });
+    if (p.indBase)  fcPage.text(fmtMoney(p.indBase),  cols[2].x + 3, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL });
+    if (p.indFunds) fcPage.text(fmtMoney(p.indFunds), cols[3].x + cols[3].w - 3, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL, align: 'right' });
+    cy -= RH;
+
+    // Cognizant agency + rate agreement
+    fcPage.rect(M, cy, TW * 0.65, RH, {});
+    fcPage.text('Cognizant Agency (Agency Name, POC Name and Phone Number):', M + 3, cy + (RH - F_TINY) / 2 + 1, { size: F_TINY, color: COL_LABEL });
+    if (p.cognizant) fcPage.text(fcPage.fitText(p.cognizant, false, F_SMALL, TW * 0.65 - 180), M + 180, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL });
+    fcPage.rect(M + TW * 0.65, cy, TW * 0.35, RH, {});
+    fcPage.text('Indirect (F&A) Rate Agreement Date:', M + TW * 0.65 + 3, cy + (RH - F_TINY) / 2 + 1, { size: F_TINY, color: COL_LABEL });
+    if (p.rateAgreement) fcPage.text(p.rateAgreement, M + TW * 0.65 + 3 + fcPage.textWidth('Indirect (F&A) Rate Agreement Date:', false, F_TINY) + 3, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL });
+    cy -= RH;
+
+    // Total Indirect
+    fcPage.rect(M, cy, TW, RH, {});
+    fcPage.text('Total Indirect (F&A) Costs', M + 4, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL, bold: true });
+    if (p.totalIndirect) fcPage.text(fmtMoney(p.totalIndirect), PW - M - 3, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL, align: 'right' });
+    cy -= RH + GAP;
+
+    // ── Section C: Total ─────────────────────────────────────────────────────
+    fcPage.rect(M, cy, TW, SH, { bg: COL_HEADER_BG2, border: false });
+    fcPage.text('C. Total Direct and Indirect (F&A) Costs (A + B)', M + 4, cy + 3.5, { size: F_SMALL, bold: true, color: COL_WHITE });
+    fcPage.text('Funds Requested ($)', M + TW, cy + 3.5, { size: F_SMALL, bold: true, color: COL_WHITE, align: 'right' });
+    cy -= SH;
+    fcPage.rect(M, cy, TW, RH, {});
+    if (p.totalCosts) fcPage.text(fmtMoney(p.totalCosts), PW - M - 3, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL, bold: true, align: 'right' });
+    cy -= RH;
+
+    fcPage.pageFooter(pageNum);
+  }
+
+  function cumulativePage(fcPage, periods, cum, pageNum) {
+    fcPage.omgHeader('0925-0001', '2/28/2023');
+    let cy = PH - M;
+    cy -= 10;
+    fcPage.text('PHS 398 Modular Budget', PW / 2, cy, { size: 10, bold: true, align: 'center' });
+    cy -= 14;
+
+    // Section header
+    fcPage.rect(M, cy, TW, 13, { bg: COL_HEADER_BG2, border: false });
+    fcPage.text('Cumulative Budget Information', M + 4, cy + 3.5, { size: F_SMALL, bold: true, color: COL_WHITE });
+    cy -= 13;
+    cy -= 4;
+
+    // 1. Total Costs, Entire Project Period
+    fcPage.text('1. Total Costs, Entire Project Period', M + 4, cy, { size: F_SMALL, bold: true });
+    cy -= RH;
+
+    const rows = [
+      ['Section A, Total Direct Cost less Consortium Indirect (F&A) for Entire Project Period',
+        cum.totalDirectLessConsortium],
+      ['Section A, Total Consortium Indirect (F&A) for Entire Project Period',
+        cum.totalConsortiumFA],
+      ['Section A, Total Direct Costs for Entire Project Period',
+        cum.totalDirect],
+      ['Section B, Total Indirect (F&A) Costs for Entire Project Period',
+        cum.totalIndirect],
+      ['Section C, Total Direct and Indirect (F&A) Costs (A+B) for Entire Project Period',
+        cum.totalCosts],
+    ];
+
+    for (const [label, val] of rows) {
+      fcPage.rect(M, cy, TW, RH, {});
+      fcPage.text(label, M + 4, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL });
+      if (val) fcPage.text('$ ' + fmtMoney(val), PW - M - 3, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL, align: 'right' });
+      cy -= RH;
+    }
+    cy -= GAP * 2;
+
+    // 2. Budget Justifications
+    fcPage.text('2. Budget Justifications', M + 4, cy, { size: F_SMALL, bold: true });
+    cy -= RH;
+    for (const label of ['Personnel Justification', 'Consortium Justification', 'Additional Narrative Justification']) {
+      fcPage.rect(M, cy, TW, RH, {});
+      fcPage.text(label, M + 4, cy + (RH - F_SMALL) / 2 + 1, { size: F_SMALL });
+      cy -= RH;
+    }
+
+    fcPage.pageFooter(pageNum);
+  }
+
+  // Render each period on its own page
+  for (let i = 0; i < data.periods.length; i++) {
+    const fcPage = i === 0 ? firstFc : addPageToSync(doc, firstFc);
+    periodPage(fcPage, data.periods[i], pageStart + i);
+  }
+
+  // Cumulative page
+  const fcCum = addPageToSync(doc, firstFc);
+  cumulativePage(fcCum, data.periods, data.cum, pageStart + data.periods.length);
+
+  return { doc, numPeriods: data.periods.length };
+}
+
+async function convertPortfolio(inputBytes, onProgress = () => {}) {
+  if (typeof PDFLib === 'undefined') {
+    throw new Error('Could not load a required library (pdf-lib) from any CDN mirror ' +
+      '(unpkg.com, jsdelivr.net, cdnjs.cloudflare.com). This usually means your network ' +
+      'or firewall is blocking all of them, or this page was opened directly from a file ' +
+      '(e.g. a synced OneDrive/SharePoint folder) rather than through a web browser — try ' +
+      'opening the hosted link instead. Please check your connection and try again.');
+  }
+  // Lazily resolve color constants now that PDFLib is confirmed loaded — see
+  // initColors() definition for why these can't be computed at script-parse
+  // time when pdf-lib loads asynchronously via the multi-CDN fallback chain.
+  initColors();
+  const { PDFDocument } = PDFLib;
+
+  onProgress(5, 'Reading portfolio…', 'ps1');
+  let topDoc;
+  try {
+    topDoc = await PDFDocument.load(inputBytes, { ignoreEncryption: true });
+  } catch (e) {
+    throw new Error('Could not read the PDF file. Make sure it is a valid, uncorrupted PDF.');
+  }
+
+  const topSections = extractEmbeddedFiles(topDoc);
+  if (topSections.length === 0) {
+    throw new Error(
+      'No embedded files found. Please upload the top-level portfolio .pdf — ' +
+      'the single file that contains all sections (SF424, Research Plan, Budget, etc.) as attachments.'
+    );
+  }
+  onProgress(12, 'Reading portfolio…', 'ps1');
+
+  const sectionsByIndex = {};
+  for (const sec of topSections) {
+    const m = sec.name.match(/^(\d+)_/);
+    const idx = m ? parseInt(m[1], 10) : null;
+    if (idx) sectionsByIndex[idx] = sec;
+  }
+
+  // ── Detect modular budget section by filename (any section index)
+  // NIH portfolios embed it as a section whose filename contains "ModularBudget"
+  // or "modular_budget" — it is mutually exclusive with the R&R detail budget
+  // but we check for it explicitly so we can include it if present.
+  const modularSec = topSections.find(sec =>
+    /modular/i.test(sec.name) || /PHS398.*Budget/i.test(sec.name)
+  ) || null;
+
+  async function loadSection(idx) {
+    const sec = sectionsByIndex[idx];
+    if (!sec) return { fields: {}, nested: [], xml: null };
+    const doc = await PDFDocument.load(sec.data, { ignoreEncryption: true });
+    const fields = getXfaFields(doc);
+    const nested = extractEmbeddedFiles(doc);
+    const xml = getXfaXmlString(doc);
+    return { fields, nested, xml };
+  }
+
+  onProgress(18, 'Rendering form pages…', 'ps2');
+
+  const outDoc = await PDFDocument.create();
+
+  async function addRendered(formDoc) {
+    const pages = await outDoc.copyPages(formDoc, formDoc.getPageIndices());
+    pages.forEach(p => outDoc.addPage(p));
+    return pages.length;
+  }
+
+  async function addAttachment(bytes) {
+    try {
+      const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+      const pages = await outDoc.copyPages(src, src.getPageIndices());
+      pages.forEach(p => outDoc.addPage(p));
+      return pages.length;
+    } catch (e) { return 0; }
+  }
+
+  const s1 = await loadSection(1);
+
+  // ── Extract PI data from Key Persons section (s5) early for use in SF424 Q14
+  const s5early = await loadSection(5);
+  let piData = null;
+  if (s5early.xml) {
+    try {
+      const parser = new DOMParser();
+      const xdoc = parser.parseFromString(s5early.xml, 'application/xml');
+      function gt2(el, tag) {
+        if (!el) return '';
+        const c = childByLocalName(el, tag);
+        return c ? sanitize(c.textContent || '') : '';
+      }
+      let node = xdoc.documentElement;
+      for (const step of ['data', 'GrantApplicationWrapper', 'GrantApplication', 'Forms']) {
+        if (!node) break;
+        node = childByLocalName(node, step);
+      }
+      const formEl = node ? childByLocalName(node, 'RR_KeyPersonExpanded_4_0') : null;
+      const pdpiEl = formEl ? childByLocalName(formEl, 'PDPI') : null;
+      const pdpiProf = pdpiEl ? childByLocalName(pdpiEl, 'Profile') : null;
+      if (pdpiProf) {
+        const nameEl = childByLocalName(pdpiProf, 'Name');
+        const addrEl = childByLocalName(pdpiProf, 'Address');
+        piData = {
+          prefix:   nameEl ? gt2(nameEl, 'PrefixName') : '',
+          first:    nameEl ? gt2(nameEl, 'FirstName')  : '',
+          middle:   nameEl ? gt2(nameEl, 'MiddleName') : '',
+          last:     nameEl ? gt2(nameEl, 'LastName')   : '',
+          suffix:   nameEl ? gt2(nameEl, 'SuffixName') : '',
+          title:    gt2(pdpiProf, 'Title'),
+          org:      gt2(pdpiProf, 'OrganizationName'),
+          dept:     gt2(pdpiProf, 'Department') || gt2(pdpiProf, 'DepartmentName'),
+          division: gt2(pdpiProf, 'Division')   || gt2(pdpiProf, 'DivisionName'),
+          street1:  addrEl ? gt2(addrEl, 'Street1')       : '',
+          street2:  addrEl ? gt2(addrEl, 'Street2')       : '',
+          city:     addrEl ? gt2(addrEl, 'City')          : '',
+          county:   addrEl ? gt2(addrEl, 'County')        : '',
+          state:    addrEl ? gt2(addrEl, 'State')         : '',
+          province: addrEl ? gt2(addrEl, 'Province')      : '',
+          country:  addrEl ? gt2(addrEl, 'Country')       : '',
+          zip:      addrEl ? gt2(addrEl, 'ZipPostalCode') : '',
+          phone:    gt2(pdpiProf, 'Phone') || gt2(pdpiProf, 'PhoneNumber'),
+          fax:      gt2(pdpiProf, 'Fax')   || gt2(pdpiProf, 'FaxNumber'),
+          email:    gt2(pdpiProf, 'Email') || gt2(pdpiProf, 'EmailAddress'),
+        };
+      }
+    } catch (_) {}
+  }
+
+  // ── Extract record number for the output filename
+  // Try common XFA field names, then fall back to parsing the portfolio filename
+  const recordNum = (() => {
+    const candidates = [
+      g(s1.fields, 'GrantsgovTrackingNumber', 'GrantsgovApplicationNumber',
+        'ApplicationID', 'OpportunityID', 'FederalIdentifier',
+        'AgencyReferenceNumber', 'ProposalNumber'),
+    ].filter(Boolean);
+    if (candidates[0]) return candidates[0].replace(/[^a-zA-Z0-9]/g, '');
+    // Fall back: leading digits from any section filename (e.g. "77433_SF424.pdf" → "77433")
+    const numMatch = topSections.map(s => s.name.match(/^(\d{4,})/)).find(m => m);
+    return numMatch ? numMatch[1] : '';
+  })();
+  const piLastForFile = piData ? piData.last : g(s1.fields, 'LastName');
+
+  const sf424Doc = await renderSF424(s1.fields, piData);
+  const sf424Pages = await addRendered(sf424Doc);
+
+  const tocEntries = [['SF 424 R&R Cover Page', 1]];
+  const tocPageNum = sf424Pages + 1;
+  let bodyPage = tocPageNum + 1;
+
+  onProgress(28, 'Rendering form pages…', 'ps2');
+
+  const bodyDoc = await PDFDocument.create();
+  async function addRenderedToBody(formDoc) {
+    const pages = await bodyDoc.copyPages(formDoc, formDoc.getPageIndices());
+    pages.forEach(p => bodyDoc.addPage(p));
+    return pages.length;
+  }
+  async function addAttachmentToBody(bytes) {
+    try {
+      const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+      const pages = await bodyDoc.copyPages(src, src.getPageIndices());
+      pages.forEach(p => bodyDoc.addPage(p));
+      return pages.length;
+    } catch (e) { return 0; }
+  }
+
+  // ── PHS398 Cover Page Supplement (first body section, right after TOC)
+  const s2 = await loadSection(2);
+  let added = await addRenderedToBody(await renderPHS398Cover(s2.fields, s2.xml));
+  tocEntries.push(['PHS398 Cover Page Supplement', bodyPage]);
+  bodyPage += added;
+
+  // ── Performance Sites
+
+  const s4 = await loadSection(4);
+  added = await addRenderedToBody(await renderPerformanceSites(s4.fields, s4.xml));
+  tocEntries.push(['Performance Sites', bodyPage]);
+  bodyPage += added;
+
+  onProgress(38, 'Rendering form pages…', 'ps2');
+
+  // ── Other Project Info
+  const s3 = await loadSection(3);
+  added = await addRenderedToBody(await renderOtherProjectInfo(s3.fields, s3.xml));
+  tocEntries.push(['Research & Related Other Project Information', bodyPage]);
+  bodyPage += added;
+  for (const { name, data } of s3.nested) {
+    const pc = await addAttachmentToBody(data);
+    if (pc > 0) { tocEntries.push(['  ' + shortName(name), bodyPage]); bodyPage += pc; }
+  }
+
+  onProgress(48, 'Rendering form pages…', 'ps2');
+
+  // ── Key Persons (reuse already-loaded s5early)
+  const s5 = s5early;
+  added = await addRenderedToBody(await renderKeyPersons(s5.fields, s5.xml));
+  tocEntries.push(['Research & Related Senior/Key Person', bodyPage]);
+  bodyPage += added;
+  for (const { name, data } of s5.nested) { bodyPage += await addAttachmentToBody(data); }
+
+  onProgress(56, 'Rendering form pages…', 'ps2');
+
+  // ── PHS 398 Modular Budget (if present in portfolio)
+  // The modular budget is used for awards ≤$250k direct costs/year and replaces
+  // the R&R detail budget. When detected, render it and include its justification
+  // attachments. We still render s8 (R&R detail) in case both coexist.
+  if (modularSec) {
+    try {
+      const modDoc = await PDFDocument.load(modularSec.data, { ignoreEncryption: true });
+      const modXml = getXfaXmlString(modDoc);
+      const modNested = extractEmbeddedFiles(modDoc);
+      const modResult = await renderModularBudget(modXml, bodyPage);
+      added = await addRenderedToBody(modResult.doc);
+      if (modResult.numPeriods > 0) {
+        for (let p = 0; p < modResult.numPeriods; p++) {
+          tocEntries.push([`PHS 398 Modular Budget Period ${p + 1}`, bodyPage + p]);
+        }
+        tocEntries.push(['PHS 398 Modular Budget Cumulative', bodyPage + modResult.numPeriods]);
+      } else {
+        tocEntries.push(['PHS 398 Modular Budget', bodyPage]);
+      }
+      bodyPage += added;
+      // Include any attached justification documents
+      for (const { name: nName, data: nData } of modNested) {
+        const pc = await addAttachmentToBody(nData);
+        if (pc > 0) {
+          const isJust = /justif|personnel|consortium|narrative/i.test(nName);
+          tocEntries.push([isJust ? '  ' + shortName(nName) : '  ' + shortName(nName), bodyPage]);
+          bodyPage += pc;
+        }
+      }
+    } catch (e) {
+      console.warn('Modular budget section could not be rendered:', e);
+    }
+  }
+
+  onProgress(60, 'Rendering form pages…', 'ps2');
+
+  // ── R&R Budget (prime) — full SF424 layout, 2 pages per period + cumulative
+  const s8 = await loadSection(8);
+  const budget8 = await renderBudget(s8.xml, 8, bodyPage);
+  added = await addRenderedToBody(budget8.doc);
+  // TOC: 2 pages per year + 1 cumulative
+  for (let y = 0; y < budget8.numYears; y++) {
+    tocEntries.push([`Research & Related Budget Year - ${y + 1}`, bodyPage + y * 2]);
+  }
+  if (budget8.numYears > 0) {
+    tocEntries.push(['Research & Related Cumulative Budget', bodyPage + budget8.numYears * 2]);
+  }
+  bodyPage += added;
+
+  // Budget Justification attachment
+  for (const { name, data } of s8.nested) {
+    const pc = await addAttachmentToBody(data);
+    if (pc > 0) { tocEntries.push(['  Budget Justification', bodyPage]); bodyPage += pc; }
+  }
+
+  onProgress(64, 'Rendering form pages…', 'ps2');
+
+  // ── R&R Subaward Budget — full SF424 layout, 2 pages per period + cumulative
+  const s9 = await loadSection(9);
+  const budget9 = await renderBudget(s9.xml, 9, bodyPage);
+  added = await addRenderedToBody(budget9.doc);
+  for (let y = 0; y < budget9.numYears; y++) {
+    tocEntries.push([`R&R Subaward Budget Year - ${y + 1}`, bodyPage + y * 2]);
+  }
+  if (budget9.numYears > 0) {
+    tocEntries.push(['R&R Subaward Cumulative Budget', bodyPage + budget9.numYears * 2]);
+  }
+  bodyPage += added;
+
+  for (const { name, data } of s9.nested) {
+    if (/^RR_Budget_3_0/i.test(name)) continue;
+    const pc = await addAttachmentToBody(data);
+    if (pc > 0) {
+      const isJustification = /justif|optionalFile/i.test(name);
+      tocEntries.push([isJustification ? '  Subaward Budget Justification' : '  ' + shortName(name), bodyPage]);
+      bodyPage += pc;
+    }
+  }
+
+  onProgress(70, 'Rendering form pages…', 'ps2');
+
+  onProgress(76, 'Rendering form pages…', 'ps2');
+
+  // ── Research Plan
+  const s6 = await loadSection(6);
+  added = await addRenderedToBody(await renderResearchPlan(s6.fields, s6.xml));
+  tocEntries.push(['PHS 398 Research Plan', bodyPage]);
+  bodyPage += added;
+
+  // Sort nested attachments into the canonical PHS 398 Research Plan form order
+  // by matching each file's name against the XFA-parsed filename list (items 1-13).
+  // Files not recognized are appended at the end in their original order.
+  if (s6.nested.length > 0 && s6.xml) {
+    try {
+      const rpOrder = (() => {
+        const parser = new DOMParser();
+        const xdoc = parser.parseFromString(s6.xml, 'application/xml');
+        function gt2(el, tag) {
+          if (!el) return '';
+          const c = childByLocalName(el, tag);
+          return c ? sanitize(c.textContent || '') : '';
+        }
+        function fname2(el) {
+          const att = childByLocalName(el, 'attFile') || childByLocalName(el, 'AttachedFile');
+          return att ? gt2(att, 'FileName') : '';
+        }
+        let node = xdoc.documentElement;
+        for (const step of ['data','GrantApplicationWrapper','GrantApplication','Forms','PHS398_ResearchPlan_5_0']) {
+          if (!node) break;
+          node = childByLocalName(node, step);
+        }
+        if (!node) return [];
+        const rpa = childByLocalName(node, 'ResearchPlanAttachments');
+        if (!rpa) return [];
+        // Return filenames in form order (items 1-13)
+        return [
+          'IntroductionToApplication', 'SpecificAims', 'ResearchStrategy',
+          'ProgressReportPublicationList', 'VertebrateAnimals', 'SelectAgentResearch',
+          'MultiplePDPILeadershipPlan', 'ConsortiumContractualArrangements',
+          'LettersOfSupport', 'ResourceSharingPlans', 'OtherPlans',
+          'KeyBiologicalAndOrChemicalResources', 'Appendix',
+        ].map(tag => {
+          const el = childByLocalName(rpa, tag);
+          return el ? fname2(el) : '';
+        }).filter(Boolean);
+      })();
+
+      // Build a lookup: basename → sort index
+      const orderMap = new Map();
+      rpOrder.forEach((fn, i) => orderMap.set(fn.toLowerCase(), i));
+
+      // Sort nested files; unrecognized ones go to the end
+      const sorted = [...s6.nested].sort((a, b) => {
+        const ai = orderMap.has(a.name.toLowerCase()) ? orderMap.get(a.name.toLowerCase()) : 9999;
+        const bi = orderMap.has(b.name.toLowerCase()) ? orderMap.get(b.name.toLowerCase()) : 9999;
+        return ai - bi;
+      });
+
+      for (const { name, data } of sorted) {
+        const pc = await addAttachmentToBody(data);
+        if (pc > 0) { tocEntries.push(['  ' + shortName(name), bodyPage]); bodyPage += pc; }
+      }
+    } catch (_) {
+      // Fallback: original order
+      for (const { name, data } of s6.nested) {
+        const pc = await addAttachmentToBody(data);
+        if (pc > 0) { tocEntries.push(['  ' + shortName(name), bodyPage]); bodyPage += pc; }
+      }
+    }
+  }
+
+  onProgress(84, 'Rendering form pages…', 'ps2');
+
+  // ── Human Subjects
+  const s7 = await loadSection(7);
+  added = await addRenderedToBody(await renderHumanSubjects(s7.fields, s7.xml));
+  tocEntries.push(['PHS Human Subjects and Clinical Trials Information', bodyPage]);
+  bodyPage += added;
+  for (const { name, data } of s7.nested) { bodyPage += await addAttachmentToBody(data); }
+
+  onProgress(90, 'Building Table of Contents…', 'ps3');
+
+  // ── TOC + assemble
+  const tocDoc = await renderTOC(tocEntries);
+  await addRendered(tocDoc);
+
+  onProgress(95, 'Merging…', 'ps4');
+
+  const bodyPages = await outDoc.copyPages(bodyDoc, bodyDoc.getPageIndices());
+  bodyPages.forEach(p => outDoc.addPage(p));
+
+  // ── Build PDF bookmarks (outline) ────────────────────────────────────────
+  // The final document page order is:
+  //   pages 1–2  : SF424
+  //   page 3     : TOC
+  //   pages 4+   : body sections (from tocEntries, which are 1-based)
+  // tocEntries already has the correct absolute page numbers for the body.
+  // We prepend two fixed top-level entries for SF424 and TOC.
+  try {
+    const { PDFName, PDFNumber, PDFHexString } = PDFLib;
+    const ctx = outDoc.context;
+    const pages = outDoc.getPages();
+
+    // Build flat list of bookmark entries from fixed entries + tocEntries
+    // tocEntries items starting with '  ' (two spaces) are sub-entries of the nearest non-indented parent
+    const allEntries = [
+      { title: 'SF 424 (R&R) Cover Page',  page: 1, indent: 0 },
+      { title: 'Table of Contents',         page: 3, indent: 0 },
+      ...tocEntries.map(([label, pageNum]) => ({
+        title:  label.startsWith('  ') ? label.trim() : label,
+        page:   pageNum,
+        indent: label.startsWith('  ') ? 1 : 0,
+      })),
+    ];
+
+    // Group into parent/children structure
+    const tree = [];  // [{title, pageIdx, children:[{title,pageIdx}]}]
+    let lastParent = null;
+    for (const e of allEntries) {
+      const pageIdx = Math.max(0, Math.min(e.page - 1, pages.length - 1));
+      if (e.indent === 0) {
+        lastParent = { title: e.title, pageIdx, children: [] };
+        tree.push(lastParent);
+      } else {
+        if (lastParent) lastParent.children.push({ title: e.title, pageIdx });
+      }
+    }
+
+    // Allocate all refs up front
+    const outlineRootRef = ctx.nextRef();
+
+    // Allocate refs for all nodes
+    for (const parent of tree) {
+      parent._ref = ctx.nextRef();
+      for (const child of parent.children) {
+        child._ref = ctx.nextRef();
+      }
+    }
+
+    // Helper to build a destination array: [pageRef /XYZ 0 top 0]
+    function destArray(pageIdx) {
+      const pageRef = pages[pageIdx].ref;
+      return ctx.obj([pageRef, PDFName.of('XYZ'), PDFNumber.of(0), PDFNumber.of(792), PDFNumber.of(0)]);
+    }
+
+    // Write child items
+    for (const parent of tree) {
+      const kids = parent.children;
+      for (let i = 0; i < kids.length; i++) {
+        const kid = kids[i];
+        const prev = i > 0             ? kids[i - 1]._ref : null;
+        const next = i < kids.length - 1 ? kids[i + 1]._ref : null;
+        ctx.assign(kid._ref, ctx.obj({
+          Title:  PDFHexString.fromText(kid.title),
+          Dest:   destArray(kid.pageIdx),
+          Parent: parent._ref,
+          ...(prev ? { Prev: prev } : {}),
+          ...(next ? { Next: next } : {}),
+        }));
+      }
+
+      // Write parent item
+      const totalDescendants = kids.length;
+      const prevParent = tree[tree.indexOf(parent) - 1];
+      const nextParent = tree[tree.indexOf(parent) + 1];
+      ctx.assign(parent._ref, ctx.obj({
+        Title:  PDFHexString.fromText(parent.title),
+        Dest:   destArray(parent.pageIdx),
+        Parent: outlineRootRef,
+        ...(kids.length > 0 ? {
+          First: kids[0]._ref,
+          Last:  kids[kids.length - 1]._ref,
+          Count: PDFNumber.of(totalDescendants),  // positive = expanded
+        } : {}),
+        ...(prevParent ? { Prev: prevParent._ref } : {}),
+        ...(nextParent ? { Next: nextParent._ref } : {}),
+      }));
+    }
+
+    // Write outline root
+    ctx.assign(outlineRootRef, ctx.obj({
+      Type:  PDFName.of('Outlines'),
+      First: tree[0]._ref,
+      Last:  tree[tree.length - 1]._ref,
+      Count: PDFNumber.of(tree.length),
+    }));
+
+    // Attach to document catalog
+    outDoc.catalog.set(PDFName.of('Outlines'), outlineRootRef);
+    outDoc.catalog.set(PDFName.of('PageMode'), PDFName.of('UseOutlines'));
+  } catch (outlineErr) {
+    // Bookmarks are non-critical — log and continue
+    console.warn('Could not build PDF bookmarks:', outlineErr);
+  }
+
+  const outBytes = await outDoc.save();
+  const totalPages = outDoc.getPageCount();
+  onProgress(100, 'Done', 'ps4');
+
+  const sections = [
+    { num: 'SF424', name: 'SF 424 (R&R) — Application for Federal Assistance', pages: '2 (rendered)' },
+    { num: 'TOC',   name: 'Table of Contents', pages: '1' },
+    { num: 'Sec 4', name: 'Performance Sites', pages: '1 (rendered)' },
+    { num: 'Sec 3', name: `Other Project Information + ${s3.nested.length} attachment(s)`, pages: 'rendered + docs' },
+    { num: 'Sec 5', name: `Senior/Key Person Profile + ${s5.nested.length} CV(s)`, pages: 'rendered + docs' },
+    ...(modularSec ? [{ num: 'Mod',  name: 'PHS 398 Modular Budget (rendered)', pages: 'rendered + docs' }] : []),
+    { num: 'Sec 8', name: `R&R Budget: ${budget8.numYears} periods × 2 pages + cumulative`, pages: `${budget8.numYears * 2 + 1} rendered` },
+    { num: 'Sec 9', name: `Subaward Budget: ${budget9.numYears} periods × 2 pages + cumulative`, pages: `${budget9.numYears * 2 + 1} rendered` },
+    { num: 'Sec 2', name: 'PHS 398 Cover Page Supplement', pages: '1 (rendered)' },
+    { num: 'Sec 6', name: `PHS 398 Research Plan + ${s6.nested.length} attachment(s)`, pages: 'rendered + docs' },
+    { num: 'Sec 7', name: `Human Subjects & Clinical Trials + ${s7.nested.length} attachment(s)`, pages: 'rendered + docs' },
+  ];
+
+  return { outBytes, sections, totalPages, recordNum, piLastName: piLastForFile };
+}
+</script>
+<script>
+// ============================================================
+// app.js — UI wiring
+// ============================================================
+
+let selectedFile = null;
+
+function onDragOver(e)  { e.preventDefault(); document.getElementById('drop-zone').classList.add('over'); }
+function onDragLeave()  { document.getElementById('drop-zone').classList.remove('over'); }
+function onDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if (f) onFileSelect(f);
+}
+
+function onFileSelect(f) {
+  if (!f) return;
+  const ok = f.name.toLowerCase().endsWith('.pdf') || f.type === 'application/pdf';
+  if (!ok) { showErr('Please select a PDF file.'); return; }
+  if (f.size > 200 * 1024 * 1024) { showErr('File too large (max 200 MB).'); return; }
+  selectedFile = f;
+  clearErr(); hideResult();
+  document.getElementById('dz-empty').style.display = 'none';
+  document.getElementById('dz-selected').classList.add('show');
+  document.getElementById('dz-fname').textContent = f.name;
+  document.getElementById('dz-fsize').textContent = fmtBytes(f.size);
+  document.getElementById('drop-zone').classList.add('has-file');
+  document.getElementById('btn-convert').disabled = false;
+}
+
+async function runConversion() {
+  if (!selectedFile) return;
+  clearErr(); hideResult();
+
+  // If a CDN fallback attempt is still in flight (rare — only possible if the
+  // user clicks Convert within milliseconds of the page loading), give it a
+  // moment to resolve before judging failure.
+  if (window.__pdfLibLoading) {
+    await new Promise(resolve => {
+      const start = Date.now();
+      const poll = setInterval(() => {
+        if (!window.__pdfLibLoading || Date.now() - start > 8000) {
+          clearInterval(poll);
+          resolve();
+        }
+      }, 100);
+    });
+  }
+
+  // Guard: if pdf-lib failed to load from every CDN mirror (network
+  // restriction, ad-blocker, offline, or CDN outage), fail fast with a
+  // clear, actionable message instead of letting a cryptic
+  // "PDFLib is not defined" error surface from deep inside the converter.
+  if (typeof PDFLib === 'undefined' || window.__pdfLibLoadFailed) {
+    showErr('Could not load a required library (pdf-lib) from any CDN mirror ' +
+      '(unpkg.com, jsdelivr.net, cdnjs.cloudflare.com). This usually means your ' +
+      'network or firewall is blocking all of them, or this page was opened directly ' +
+      'from a file (e.g. a synced OneDrive/SharePoint folder) rather than through a ' +
+      'web browser address bar — try opening it from a hosted link instead. ' +
+      'Please check your connection and try again.');
+    return;
+  }
+
+  document.getElementById('btn-convert').disabled = true;
+  ['ps1', 'ps2', 'ps3', 'ps4'].forEach(id => setStep(id, ''));
+  showProgress();
+  setProgress(0, 'Reading portfolio…');
+
+  try {
+    const buf = await selectedFile.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+
+    const onProgress = (pct, label, stepId) => {
+      setProgress(pct, label);
+      if (stepId) {
+        const order = ['ps1', 'ps2', 'ps3', 'ps4'];
+        const idx = order.indexOf(stepId);
+        order.forEach((id, i) => {
+          if (i < idx) setStep(id, 'done');
+          else if (i === idx) setStep(id, 'active');
+          else setStep(id, '');
+        });
+      }
+    };
+
+    const { outBytes, sections, totalPages, recordNum, piLastName } = await convertPortfolio(bytes, onProgress);
+
+    ['ps1', 'ps2', 'ps3', 'ps4'].forEach(id => setStep(id, 'done'));
+
+    const blob = new Blob([outBytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+
+    // Construct filename: RecordNumber.PILastName.FinalProposal.pdf
+    // Fall back gracefully if either component is missing
+    const safeLast = (piLastName || '').replace(/[^a-zA-Z0-9]/g, '') || 'PI';
+    const safeRec  = (recordNum  || '').replace(/[^a-zA-Z0-9]/g, '')
+                  || selectedFile.name.replace(/\.pdf$/i, '').replace(/[^a-zA-Z0-9]/g, '');
+    const dlName = `${safeRec}.${safeLast}.FinalProposal.pdf`;
+    const sizeMB = (blob.size / 1048576).toFixed(1);
+
+    document.getElementById('btn-dl').href = url;
+    document.getElementById('btn-dl').download = dlName;
+    document.getElementById('r-summary').textContent = `${dlName} · ${totalPages} pages · ${sizeMB} MB`;
+
+    buildSectionList(sections);
+
+    setTimeout(() => {
+      hideProgress();
+      document.getElementById('result-card').classList.add('show');
+      document.getElementById('btn-again').style.display = 'block';
+    }, 400);
+
+  } catch (err) {
+    hideProgress();
+    showErr(err.message || 'Unexpected error — please try again.');
+    console.error(err);
+  }
+
+  document.getElementById('btn-convert').disabled = false;
+}
+
+function buildSectionList(sections) {
+  const container = document.getElementById('sec-list');
+  container.innerHTML = '';
+  sections.forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'sec-item';
+    row.innerHTML = `<span class="sec-num">${esc(s.num)}</span>
+                     <span class="sec-name">${esc(s.name)}</span>
+                     <span class="sec-pages">${esc(s.pages)}</span>`;
+    container.appendChild(row);
+  });
+}
+
+function resetAll() {
+  selectedFile = null;
+  document.getElementById('dz-empty').style.display = '';
+  document.getElementById('dz-selected').classList.remove('show');
+  document.getElementById('drop-zone').classList.remove('has-file');
+  document.getElementById('file-input').value = '';
+  document.getElementById('btn-convert').disabled = true;
+  document.getElementById('btn-again').style.display = 'none';
+  ['ps1', 'ps2', 'ps3', 'ps4'].forEach(id => setStep(id, ''));
+  setProgress(0, '');
+  clearErr(); hideResult(); hideProgress();
+}
+
+function setStep(id, state) {
+  const el = document.getElementById(id); if (!el) return;
+  el.classList.remove('active', 'done'); if (state) el.classList.add(state);
+}
+function setProgress(pct, label) {
+  document.getElementById('p-fill').style.width = pct + '%';
+  if (label) document.getElementById('p-label').textContent = label;
+}
+function showProgress() { document.getElementById('progress-wrap').classList.add('show'); }
+function hideProgress() { document.getElementById('progress-wrap').classList.remove('show'); }
+function showErr(msg)   { document.getElementById('error-msg').textContent = msg; document.getElementById('error-bar').classList.add('show'); }
+function clearErr()     { document.getElementById('error-bar').classList.remove('show'); }
+function hideResult()   { document.getElementById('result-card').classList.remove('show'); }
+function fmtBytes(b)    { return b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
+function esc(s)         { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+// ── Startup check ─────────────────────────────────────────────────────────
+// Surface a clear message immediately on page load if every pdf-lib CDN
+// mirror failed, rather than letting the user select a file, click convert,
+// and only then discover the app is broken.
+(function checkPdfLibOnLoad() {
+  function check() {
+    if (typeof PDFLib === 'undefined' || window.__pdfLibLoadFailed) {
+      showErr('Could not load a required library (pdf-lib) from any CDN mirror ' +
+        '(unpkg.com, jsdelivr.net, cdnjs.cloudflare.com). This page needs that library ' +
+        'to convert files. This can happen if your network/firewall blocks all of them, ' +
+        'or if this page was opened directly from a file (e.g. a synced OneDrive/SharePoint ' +
+        'folder) rather than through a web browser — try opening the hosted link instead. ' +
+        'Otherwise, please check your network settings, then reload this page.');
+      const btn = document.getElementById('btn-convert');
+      if (btn) btn.disabled = true;
+    }
+  }
+  // Poll until the CDN fallback chain finishes (success, or every mirror
+  // exhausted), with a hard cap so we never wait forever on a hung request.
+  function waitThenCheck() {
+    const start = Date.now();
+    const poll = setInterval(() => {
+      if (!window.__pdfLibLoading || Date.now() - start > 10000) {
+        clearInterval(poll);
+        check();
+      }
+    }, 100);
+  }
+  if (document.readyState === 'complete') {
+    waitThenCheck();
+  } else {
+    window.addEventListener('load', waitThenCheck);
+  }
+})();
+</script>
+</body>
+</html>
